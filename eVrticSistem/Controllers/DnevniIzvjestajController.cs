@@ -314,7 +314,12 @@ namespace EVrtic.Controllers
 
             static bool ImaUnosVremena(params string?[] dijeloviVremena)
             {
-                return dijeloviVremena.Any(v => !string.IsNullOrWhiteSpace(v));
+                foreach (var dio in dijeloviVremena)
+                {
+                    if (!string.IsNullOrWhiteSpace(dio))
+                        return true;
+                }
+                return false;
             }
 
             static bool TryParseVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
