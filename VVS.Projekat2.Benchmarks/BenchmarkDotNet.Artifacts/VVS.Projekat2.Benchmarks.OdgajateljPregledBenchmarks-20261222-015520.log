@@ -1,0 +1,7 @@
+// Validating benchmarks:
+// Benchmark OdgajateljPregledBenchmarks.Original: Job-CRCYOD(Runtime=.NET 8.0, IterationCount=10, LaunchCount=1, WarmupCount=3) [BrojDjece=50]
+//    * The required .NET Core SDK version 8.0 for runtime moniker Net80 is not installed.
+
+// Benchmark OdgajateljPregledBenchmarks.Original: Job-CRCYOD(Runtime=.NET 8.0, IterationCount=10, LaunchCount=1, WarmupCount=3) [BrojDjece=200]
+//    * The required .NET Core SDK version 8.0 for runtime moniker Net80 is not installed.
+
