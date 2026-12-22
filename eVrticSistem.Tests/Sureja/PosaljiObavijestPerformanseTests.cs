@@ -24,11 +24,13 @@ public class PosaljiObavijestPerformanseTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    // Mjerenje početne verzije za kasnije poređenje s V1, V2 i V3.
-    // Isti scenario mora se koristiti za sve verzije.
+    // Poređenje originalne metode V0 i optimizovane metode V1.
+    // Obje koriste iste podatke, zagrijavanje i broj ponavljanja.
     [TestMethod]
     [TestCategory("Performanse")]
-    public async Task IzmjeriV0()
+    [DataRow(0)]
+    [DataRow(1)]
+    public async Task IzmjeriVerziju(int verzija)
     {
         const int brojRoditelja = 500;
         const int zagrijavanje = 5;
@@ -63,16 +65,17 @@ public class PosaljiObavijestPerformanseTests
 
         var store = new Mock<IUserStore<Korisnik>>();
 
-        using var userManager = new Mock<UserManager<Korisnik>>(
+        var userManagerMock = new Mock<UserManager<Korisnik>>(
             store.Object,
             null!, null!, null!, null!,
-            null!, null!, null!, null!).Object;
+            null!, null!, null!, null!);
 
-        Mock.Get(userManager)
+        using var userManager = userManagerMock.Object;
+
+        userManagerMock
             .Setup(m => m.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
             .ReturnsAsync(odgajatelj);
 
-        // U ovom scenariju e-mail nije uključen.
         var emailService = new Mock<IEmailService>(MockBehavior.Strict);
 
         var tempDataProvider = new Mock<ITempDataProvider>();
@@ -103,9 +106,20 @@ public class PosaljiObavijestPerformanseTests
             PutemEmaila = false
         };
 
+        Func<PosaljiObavijestInputModel, Task<IActionResult>> poziv;
+
+        if (verzija == 0)
+        {
+            poziv = controller.PosaljiObavijest;
+        }
+        else
+        {
+            poziv = controller.PosaljiObavijest1;
+        }
+
         async Task PripremiPokretanje()
         {
-            // Čišćenje prethodnih rezultata je izvan mjerenja.
+            // Čišćenje se ne uračunava u mjereno vrijeme.
             var prethodneObavijesti = await context.Obavijesti
                 .ToListAsync();
 
@@ -121,7 +135,7 @@ public class PosaljiObavijestPerformanseTests
 
         async Task ProvjeriRezultat(IActionResult rezultat)
         {
-            // Provjere su izvan mjerenja.
+            // Provjere se izvršavaju izvan mjerenog intervala.
             Assert.IsInstanceOfType<RedirectToActionResult>(rezultat);
 
             Assert.AreEqual(
@@ -133,13 +147,12 @@ public class PosaljiObavijestPerformanseTests
                 await context.Obavijesti.CountAsync());
         }
 
-        // Zagrijavanje: JIT i početna inicijalizacija
-        // ne ulaze u konačan prosjek.
+        // Zagrijavanje prije mjerenja.
         for (int i = 0; i < zagrijavanje; i++)
         {
             await PripremiPokretanje();
 
-            var rezultat = await controller.PosaljiObavijest(input);
+            var rezultat = await poziv(input);
 
             await ProvjeriRezultat(rezultat);
         }
@@ -154,7 +167,7 @@ public class PosaljiObavijestPerformanseTests
             long memorijaPrije = GC.GetTotalAllocatedBytes(true);
             long pocetak = Stopwatch.GetTimestamp();
 
-            var rezultat = await controller.PosaljiObavijest(input);
+            var rezultat = await poziv(input);
 
             long kraj = Stopwatch.GetTimestamp();
             long memorijaPoslije = GC.GetTotalAllocatedBytes(true);
@@ -162,7 +175,8 @@ public class PosaljiObavijestPerformanseTests
             ukupnoMilisekundi +=
                 (kraj - pocetak) * 1000.0 / Stopwatch.Frequency;
 
-            ukupnoAlociranoBajtova += memorijaPoslije - memorijaPrije;
+            ukupnoAlociranoBajtova +=
+                memorijaPoslije - memorijaPrije;
 
             await ProvjeriRezultat(rezultat);
         }
@@ -175,8 +189,7 @@ public class PosaljiObavijestPerformanseTests
         double prosjecnaMemorija =
             (double)ukupnoAlociranoBajtova / brojPokretanja;
 
-        TestContext.WriteLine(
-            "Verzija: V0");
+        TestContext.WriteLine($"Verzija: V{verzija}");
 
         TestContext.WriteLine(
             $"Broj roditelja: {brojRoditelja}");
