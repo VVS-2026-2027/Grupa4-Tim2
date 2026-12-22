@@ -24,12 +24,13 @@ public class PosaljiObavijestPerformanseTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    // Poređenje originalne metode V0 i optimizovane metode V1.
-    // Obje koriste iste podatke, zagrijavanje i broj ponavljanja.
+    // Isti scenario za sve tri verzije:
+    // 500 roditelja, aplikacija uključena, e-mail isključen.
     [TestMethod]
     [TestCategory("Performanse")]
     [DataRow(0)]
     [DataRow(1)]
+    [DataRow(2)]
     public async Task IzmjeriVerziju(int verzija)
     {
         const int brojRoditelja = 500;
@@ -108,18 +109,27 @@ public class PosaljiObavijestPerformanseTests
 
         Func<PosaljiObavijestInputModel, Task<IActionResult>> poziv;
 
-        if (verzija == 0)
+        switch (verzija)
         {
-            poziv = controller.PosaljiObavijest;
-        }
-        else
-        {
-            poziv = controller.PosaljiObavijest1;
+            case 0:
+                poziv = controller.PosaljiObavijest;
+                break;
+
+            case 1:
+                poziv = controller.PosaljiObavijest1;
+                break;
+
+            case 2:
+                poziv = controller.PosaljiObavijest2;
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(verzija));
         }
 
         async Task PripremiPokretanje()
         {
-            // Čišćenje se ne uračunava u mjereno vrijeme.
+            // Čišćenje prethodnih zapisa nije dio mjerenja.
             var prethodneObavijesti = await context.Obavijesti
                 .ToListAsync();
 
@@ -147,7 +157,6 @@ public class PosaljiObavijestPerformanseTests
                 await context.Obavijesti.CountAsync());
         }
 
-        // Zagrijavanje prije mjerenja.
         for (int i = 0; i < zagrijavanje; i++)
         {
             await PripremiPokretanje();
