@@ -618,7 +618,7 @@ namespace EVrtic.Controllers
             return RedirectToAction(nameof(OdgajateljObavijesti));
         }
 
-        // V2 – zadržava V1 i iznosi zajedničke izraze izvan petlji.
+        // V2 – zajednički izračuni izvan petlji.
         [NonAction]
         public async Task<IActionResult> PosaljiObavijest2(
             PosaljiObavijestInputModel input)
@@ -695,8 +695,6 @@ namespace EVrtic.Controllers
                     : KanalSlanja.APLIKACIJA;
 
             var trenutak = DateTime.Now;
-
-            // Ne zavise od roditelja: računaju se jednom.
             var naslov = input.Naslov ?? string.Empty;
             var sadrzaj = input.Poruka ?? string.Empty;
 
@@ -723,7 +721,6 @@ namespace EVrtic.Controllers
             {
                 int poslanoBroj = 0, neuspjelo = 0;
 
-                // Zajednički dijelovi svih e-mailova.
                 var subject = $"[eVrtić] {input.Naslov}";
 
                 var zajednickiDio =
@@ -740,7 +737,178 @@ namespace EVrtic.Controllers
                         continue;
                     }
 
-                    // Samo pozdrav zavisi od konkretnog roditelja.
+                    var body =
+                        $"Poštovani roditelju {roditelj.ImePrezime},\n\n" +
+                        zajednickiDio;
+
+                    var uspjeh = await _emailService.SendAsync(
+                        roditelj.Email, subject, body);
+
+                    if (uspjeh) poslanoBroj++;
+                    else neuspjelo++;
+                }
+
+                if (poslanoBroj > 0)
+                {
+                    TempData["Uspjeh"] =
+                        $"Obavijest poslana. Email dostavljen na {poslanoBroj} adresa."
+                        + (neuspjelo > 0
+                            ? $" ({neuspjelo} adresa nije bilo moguće obavijestiti emailom.)"
+                            : "");
+                }
+                else
+                {
+                    TempData["Uspjeh"] =
+                        "Obavijest poslana putem aplikacije."
+                        + (neuspjelo > 0
+                            ? " (Email slanje nije uspjelo ni za jednu adresu.)"
+                            : "");
+                }
+            }
+            else
+            {
+                TempData["Uspjeh"] = "Obavijest uspješno poslana.";
+            }
+
+            return RedirectToAction(nameof(OdgajateljObavijesti));
+        }
+
+        // V3 – projekcija: učitavaju se samo potrebna svojstva.
+        // Zadržava AsNoTracking i izračune izvan petlji.
+        [NonAction]
+        public async Task<IActionResult> PosaljiObavijest3(
+            PosaljiObavijestInputModel input)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Unauthorized();
+
+            var odgajatelj = await _context.Odgajatelji
+                .Include(o => o.Grupe)
+                .FirstOrDefaultAsync(o => o.Id == korisnik.Id);
+
+            if (odgajatelj == null) return Forbid();
+
+            List<ObavijestPrimalacPodaci> primaoci = new();
+
+            if (input.Prima == "svi")
+            {
+                primaoci = await _context.Roditelji
+                    .AsNoTracking()
+                    .Select(r => new ObavijestPrimalacPodaci
+                    {
+                        Id = r.Id,
+                        ImePrezime = r.ImePrezime,
+                        Email = r.Email
+                    })
+                    .ToListAsync();
+            }
+            else if (input.Prima != null && input.Prima.StartsWith("grupa:"))
+            {
+                if (int.TryParse(
+                    input.Prima.Substring("grupa:".Length),
+                    out int grupaId))
+                {
+                    var mojeGrupeIds = odgajatelj.Grupe
+                        .Select(g => g.Id)
+                        .ToList();
+
+                    if (mojeGrupeIds.Contains(grupaId))
+                    {
+                        primaoci = await _context.Djeca
+                            .AsNoTracking()
+                            .Where(d =>
+                                d.GrupaId == grupaId &&
+                                d.Roditelj != null)
+                            .Select(d => d.Roditelj!)
+                            .Distinct()
+                            .Select(r => new ObavijestPrimalacPodaci
+                            {
+                                Id = r.Id,
+                                ImePrezime = r.ImePrezime,
+                                Email = r.Email
+                            })
+                            .ToListAsync();
+                    }
+                }
+            }
+            else
+            {
+                var moja = odgajatelj.Grupe.Select(g => g.Id).ToList();
+
+                primaoci = await _context.Djeca
+                    .AsNoTracking()
+                    .Where(d =>
+                        d.GrupaId.HasValue &&
+                        moja.Contains(d.GrupaId.Value) &&
+                        d.Roditelj != null)
+                    .Select(d => d.Roditelj!)
+                    .Distinct()
+                    .Select(r => new ObavijestPrimalacPodaci
+                    {
+                        Id = r.Id,
+                        ImePrezime = r.ImePrezime,
+                        Email = r.Email
+                    })
+                    .ToListAsync();
+            }
+
+            if (!primaoci.Any())
+            {
+                TempData["Greska"] =
+                    "Nema roditelja koji se mogu obavijestiti.";
+
+                return RedirectToAction(nameof(OdgajateljObavijesti));
+            }
+
+            var kanal = (input.PutemEmaila && input.PutemAplikacije)
+                ? KanalSlanja.EMAIL
+                : input.PutemEmaila
+                    ? KanalSlanja.EMAIL
+                    : KanalSlanja.APLIKACIJA;
+
+            var trenutak = DateTime.Now;
+            var naslov = input.Naslov ?? string.Empty;
+            var sadrzaj = input.Poruka ?? string.Empty;
+
+            foreach (var roditelj in primaoci)
+            {
+                var obavijest = new Obavijest
+                {
+                    Naslov = naslov,
+                    Sadrzaj = sadrzaj,
+                    DatumKreiranja = trenutak,
+                    DatumSlanja = trenutak,
+                    KanalSlanja = kanal,
+                    StatusObavijesti = StatusObavijesti.POSLANA,
+                    RoditeljId = roditelj.Id,
+                    OdgajateljId = odgajatelj.Id
+                };
+
+                _context.Obavijesti.Add(obavijest);
+            }
+
+            await _context.SaveChangesAsync();
+
+            if (input.PutemEmaila)
+            {
+                int poslanoBroj = 0, neuspjelo = 0;
+
+                var subject = $"[eVrtić] {input.Naslov}";
+
+                var zajednickiDio =
+                    $"{input.Poruka}\n\n" +
+                    $"Lijep pozdrav,\n" +
+                    $"{odgajatelj.ImePrezime}\n" +
+                    $"— Vaš odgajatelj u eVrtiću";
+
+                foreach (var roditelj in primaoci)
+                {
+                    if (string.IsNullOrWhiteSpace(roditelj.Email))
+                    {
+                        neuspjelo++;
+                        continue;
+                    }
+
                     var body =
                         $"Poštovani roditelju {roditelj.ImePrezime},\n\n" +
                         zajednickiDio;
@@ -814,6 +982,14 @@ namespace EVrtic.Controllers
 
             return RedirectToAction(nameof(OdgajateljObavijesti));
         }
+    }
+
+    // Pomoćni tip za V3; nije entitet baze podataka.
+    public class ObavijestPrimalacPodaci
+    {
+        public int Id { get; set; }
+        public string ImePrezime { get; set; } = string.Empty;
+        public string? Email { get; set; }
     }
 
     public class OdgajateljObavijestViewModel

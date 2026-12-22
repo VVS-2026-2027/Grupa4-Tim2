@@ -24,13 +24,14 @@ public class PosaljiObavijestPerformanseTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    // Isti scenario za sve tri verzije:
+    // Isti scenario za V0, V1, V2 i V3:
     // 500 roditelja, aplikacija uključena, e-mail isključen.
     [TestMethod]
     [TestCategory("Performanse")]
     [DataRow(0)]
     [DataRow(1)]
     [DataRow(2)]
+    [DataRow(3)]
     public async Task IzmjeriVerziju(int verzija)
     {
         const int brojRoditelja = 500;
@@ -123,6 +124,10 @@ public class PosaljiObavijestPerformanseTests
                 poziv = controller.PosaljiObavijest2;
                 break;
 
+            case 3:
+                poziv = controller.PosaljiObavijest3;
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(verzija));
         }
@@ -157,6 +162,7 @@ public class PosaljiObavijestPerformanseTests
                 await context.Obavijesti.CountAsync());
         }
 
+        // Zagrijavanje prije mjerenja.
         for (int i = 0; i < zagrijavanje; i++)
         {
             await PripremiPokretanje();
