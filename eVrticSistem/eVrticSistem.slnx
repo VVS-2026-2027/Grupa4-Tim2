@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="../eVrticSistem.Tests/eVrticSistem.Tests.csproj" />
+  <Project Path="../VVS.Projekat2.Benchmarks/VVS.Projekat2.Benchmarks.csproj" Id="dfb23e00-7040-47e2-9056-597b648929cd" />
+  <Project Path="../VVS.Projekat2.Tests/VVS.Projekat2.Tests.csproj" Id="dec9829c-2ee1-41f1-878b-75c22f34d75e" />
   <Project Path="eVrticSistem.csproj" />
 </Solution>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>VVS.Projekat2.Benchmarks.OdgajateljPregledBenchmarks-20261222-031431</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.14.0, Windows 11 (10.0.26300.10253)
+Unknown processor
+.NET SDK 11.0.101
+  [Host]     : .NET 8.0.34 (8.0.3426.52217), X64 RyuJIT AVX-512F+CD+BW+DQ+VL+VBMI
+  Job-XPRQZR : .NET 8.0.34 (8.0.3426.52217), X64 RyuJIT AVX-512F+CD+BW+DQ+VL+VBMI
+</code></pre>
+<pre><code>IterationCount=10  LaunchCount=1  WarmupCount=3  
+</code></pre>
+
+<table>
+<thead><tr><th>Method</th><th>BrojDjece</th><th>Mean</th><th>Error</th><th>StdDev</th><th>Ratio</th><th>RatioSD</th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th><th>Alloc Ratio</th>
+</tr>
+</thead><tbody><tr><td>Original</td><td>50</td><td>7.110 ms</td><td>0.3220 ms</td><td>0.2130 ms</td><td>1.00</td><td>0.04</td><td>93.7500</td><td>78.1250</td><td>46.8750</td><td>5.33 MB</td><td>1.00</td>
+</tr><tr><td>Verzija1</td><td>50</td><td>7.335 ms</td><td>0.5333 ms</td><td>0.3527 ms</td><td>1.03</td><td>0.06</td><td>85.9375</td><td>78.1250</td><td>46.8750</td><td>5.36 MB</td><td>1.00</td>
+</tr><tr><td>Verzija2</td><td>50</td><td>6.799 ms</td><td>0.4458 ms</td><td>0.2948 ms</td><td>0.96</td><td>0.05</td><td>93.7500</td><td>78.1250</td><td>46.8750</td><td>5.29 MB</td><td>0.99</td>
+</tr><tr><td>Verzija3</td><td>50</td><td>2.137 ms</td><td>0.1371 ms</td><td>0.0816 ms</td><td>0.30</td><td>0.01</td><td>304.6875</td><td>156.2500</td><td>-</td><td>2.77 MB</td><td>0.52</td>
+</tr><tr><td>Original</td><td>200</td><td>37.623 ms</td><td>0.6442 ms</td><td>0.4261 ms</td><td>1.00</td><td>0.02</td><td>285.7143</td><td>214.2857</td><td>142.8571</td><td>20.53 MB</td><td>1.00</td>
+</tr><tr><td>Verzija1</td><td>200</td><td>28.806 ms</td><td>1.0688 ms</td><td>0.7069 ms</td><td>0.77</td><td>0.02</td><td>312.5000</td><td>281.2500</td><td>156.2500</td><td>20.63 MB</td><td>1.00</td>
+</tr><tr><td>Verzija2</td><td>200</td><td>28.039 ms</td><td>0.5515 ms</td><td>0.3282 ms</td><td>0.75</td><td>0.01</td><td>312.5000</td><td>281.2500</td><td>156.2500</td><td>20.37 MB</td><td>0.99</td>
+</tr><tr><td>Verzija3</td><td>200</td><td>8.176 ms</td><td>0.2419 ms</td><td>0.1440 ms</td><td>0.22</td><td>0.00</td><td>453.1250</td><td>343.7500</td><td>-</td><td>10.78 MB</td><td>0.53</td>
+</tr></tbody></table>
+</body>
+</html>
