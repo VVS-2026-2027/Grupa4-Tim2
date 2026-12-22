@@ -83,7 +83,7 @@ public class PosaljiObavijestTests
         _emailService.VerifyNoOtherCalls();
     }
 
-    // T02 – Korisnik postoji, ali odgajatelj == null je true.
+    // T02 – Korisnik postoji, ali odgajatelj nije pronađen.
     // Očekujemo Forbid bez spremanja i slanja.
     [TestMethod]
     public async Task PosaljiObavijest_OdgajateljNePostoji_VracaForbid()
@@ -114,8 +114,8 @@ public class PosaljiObavijestTests
         var odgajatelj = DodajOdgajatelja(1);
         DodajRoditelja(2);
         DodajRoditelja(3);
-        await _context.SaveChangesAsync();
 
+        await _context.SaveChangesAsync();
         PrijaviKorisnika(odgajatelj);
 
         var input = NapraviUlaz("svi");
@@ -162,9 +162,8 @@ public class PosaljiObavijestTests
         ProvjeriUspjehBezEmaila();
     }
 
-    // T04 – "grupa:", uspješan TryParse i vlastita grupa.
-    // Roditelj dvoje djece dobija jednu obavijest.
-    // Isključuju se druga grupa i dijete bez roditelja.
+    // T04 – Uspješan TryParse i vlastita grupa.
+    // Provjera različitih roditelja, druge grupe i null roditelja.
     [TestMethod]
     public async Task PosaljiObavijest_VlastitaGrupa_BiraRazliciteRoditelje()
     {
@@ -214,7 +213,7 @@ public class PosaljiObavijestTests
     }
 
     // T05 – TryParse vraća false.
-    // Ne smije se aktivirati rezervni izbor primalaca.
+    // Rezervni izbor primalaca se ne smije aktivirati.
     [TestMethod]
     public async Task PosaljiObavijest_NeispravanIdGrupe_NeSpremaObavijesti()
     {
@@ -265,10 +264,9 @@ public class PosaljiObavijestTests
         await ProvjeriDaNemaPrimalaca(rezultat);
     }
 
-    // T07 – Prima je null: prvi uslov složenog else if je false.
-    // T08 – Prima je "drugo": prvi uslov je true, drugi false.
-    // Oba slučaja aktiviraju rezervni izbor iz vlastitih grupa.
-    // Podaci provjeravaju uslove LINQ upita i uklanjanje duplikata.
+    // T07 – Prima je null: prvi uslov else if je false.
+    // T08 – Prima je "drugo": drugi uslov else if je false.
+    // Provjera rezervnog izbora i uslova LINQ predikata.
     [TestMethod]
     [DataRow(null)]
     [DataRow("drugo")]
@@ -288,14 +286,9 @@ public class PosaljiObavijestTests
         DodajRoditelja(5);
         DodajRoditelja(6);
 
-        // Isti roditelj ima djecu u dvije vlastite grupe.
         DodajDijete(101, 10, 3);
         DodajDijete(102, 11, 3);
-
-        // Drugi roditelj iz vlastite grupe.
         DodajDijete(103, 11, 4);
-
-        // Ovi zapisi ne smiju dati primaoce.
         DodajDijete(104, 20, 5);
         DodajDijete(105, null, 6);
         DodajDijete(106, 10, null);
@@ -329,8 +322,8 @@ public class PosaljiObavijestTests
         ProvjeriUspjehBezEmaila();
     }
 
-    // T09 – Prima == "svi", ali upit vraća praznu listu.
-    // Očekujemo poruku o grešci i izlaz prije obje petlje.
+    // T09 – Upit za sve roditelje vraća praznu listu.
+    // Očekujemo izlaz prije obje petlje.
     [TestMethod]
     public async Task PosaljiObavijest_NemaRoditelja_VracaPorukuOGresci()
     {
@@ -350,7 +343,244 @@ public class PosaljiObavijestTests
         await ProvjeriDaNemaPrimalaca(rezultat);
     }
 
-    // Pomoćne metode služe za pripremu podataka i zajedničke provjere.
+    // T10–T11 – E-mail uključen, aplikacija uključena/isključena.
+    // Pokrivamo oba ishoda drugog uslova izraza za izbor kanala.
+    // Obje petlje imaju jedan prolaz; slanje vraća true.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task PosaljiObavijest_EmailUspjesan_SpremaEmailKanal(
+        bool putemAplikacije)
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+        var roditelj = DodajRoditelja(2, "roditelj@example.com");
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.PutemEmaila = true;
+        input.PutemAplikacije = putemAplikacije;
+
+        var subject = $"[eVrtić] {input.Naslov}";
+        var body =
+            $"Poštovani roditelju {roditelj.ImePrezime},\n\n" +
+            $"{input.Poruka}\n\n" +
+            $"Lijep pozdrav,\n" +
+            $"{odgajatelj.ImePrezime}\n" +
+            $"— Vaš odgajatelj u eVrtiću";
+
+        _emailService
+            .Setup(s => s.SendAsync(
+                roditelj.Email!,
+                subject,
+                body))
+            .ReturnsAsync(true);
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(1, obavijesti);
+        Assert.AreEqual(roditelj.Id, obavijesti[0].RoditeljId);
+        Assert.AreEqual((int?)odgajatelj.Id, obavijesti[0].OdgajateljId);
+        Assert.AreEqual(input.Naslov, obavijesti[0].Naslov);
+        Assert.AreEqual(input.Poruka, obavijesti[0].Sadrzaj);
+
+        Assert.AreEqual(
+            KanalSlanja.EMAIL,
+            obavijesti[0].KanalSlanja);
+
+        Assert.AreEqual(
+            StatusObavijesti.POSLANA,
+            obavijesti[0].StatusObavijesti);
+
+        Assert.AreEqual(
+            "Obavijest poslana. Email dostavljen na 1 adresa.",
+            _controller.TempData["Uspjeh"]);
+
+        _emailService.Verify(
+            s => s.SendAsync(roditelj.Email!, subject, body),
+            Times.Once);
+
+        _emailService.VerifyNoOtherCalls();
+    }
+
+    // T12 – SendAsync vraća false.
+    // Očekujemo sačuvan zapis i poruku da nijedan e-mail nije uspio.
+    [TestMethod]
+    public async Task PosaljiObavijest_EmailNeuspjesan_PrikazujeNeuspjeh()
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+        var roditelj = DodajRoditelja(2, "roditelj@example.com");
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.PutemEmaila = true;
+
+        _emailService
+            .Setup(s => s.SendAsync(
+                roditelj.Email!,
+                It.IsAny<string>(),
+                It.IsAny<string>()))
+            .ReturnsAsync(false);
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(1, obavijesti);
+
+        // Provjeravamo postojeće ponašanje metode:
+        // zapis je POSLANA i kada servis vrati false.
+        Assert.AreEqual(
+            StatusObavijesti.POSLANA,
+            obavijesti[0].StatusObavijesti);
+
+        Assert.AreEqual(
+            KanalSlanja.EMAIL,
+            obavijesti[0].KanalSlanja);
+
+        Assert.AreEqual(
+            "Obavijest poslana putem aplikacije." +
+            " (Email slanje nije uspjelo ni za jednu adresu.)",
+            _controller.TempData["Uspjeh"]);
+
+        _emailService.Verify(
+            s => s.SendAsync(
+                roditelj.Email!,
+                It.IsAny<string>(),
+                It.IsAny<string>()),
+            Times.Once);
+
+        _emailService.VerifyNoOtherCalls();
+    }
+
+    // T13–T15 – Adresa je null, prazna ili samo razmaci.
+    // Pokrivamo true granu IsNullOrWhiteSpace i continue.
+    // Servis se ne poziva, ali se obavijest sprema.
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task PosaljiObavijest_PrazanEmail_PreskaceSlanje(
+        string? email)
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+        DodajRoditelja(2, email);
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.PutemEmaila = true;
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(1, obavijesti);
+        Assert.AreEqual(2, obavijesti[0].RoditeljId);
+
+        Assert.AreEqual(
+            "Obavijest poslana putem aplikacije." +
+            " (Email slanje nije uspjelo ni za jednu adresu.)",
+            _controller.TempData["Uspjeh"]);
+
+        _emailService.VerifyNoOtherCalls();
+    }
+
+    // T16 – Obje petlje imaju tri prolaza.
+    // Jedno slanje uspije, jedno ne uspije, jedna adresa je prazna.
+    // Očekujemo tri zapisa, dva poziva servisa i ispravne brojače.
+    [TestMethod]
+    public async Task PosaljiObavijest_MijesaniIshodi_PrikazujeTacneBrojace()
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+
+        DodajRoditelja(2, "uspjeh@example.com");
+        DodajRoditelja(3, "neuspjeh@example.com");
+        DodajRoditelja(4, "   ");
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.PutemEmaila = true;
+
+        _emailService
+            .Setup(s => s.SendAsync(
+                "uspjeh@example.com",
+                It.IsAny<string>(),
+                It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        _emailService
+            .Setup(s => s.SendAsync(
+                "neuspjeh@example.com",
+                It.IsAny<string>(),
+                It.IsAny<string>()))
+            .ReturnsAsync(false);
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(3, obavijesti);
+
+        CollectionAssert.AreEquivalent(
+            new[] { 2, 3, 4 },
+            obavijesti.Select(o => o.RoditeljId).ToArray());
+
+        Assert.IsTrue(obavijesti.All(o =>
+            o.KanalSlanja == KanalSlanja.EMAIL &&
+            o.StatusObavijesti == StatusObavijesti.POSLANA));
+
+        Assert.AreEqual(
+            "Obavijest poslana. Email dostavljen na 1 adresa." +
+            " (2 adresa nije bilo moguće obavijestiti emailom.)",
+            _controller.TempData["Uspjeh"]);
+
+        _emailService.Verify(
+            s => s.SendAsync(
+                "uspjeh@example.com",
+                It.IsAny<string>(),
+                It.IsAny<string>()),
+            Times.Once);
+
+        _emailService.Verify(
+            s => s.SendAsync(
+                "neuspjeh@example.com",
+                It.IsAny<string>(),
+                It.IsAny<string>()),
+            Times.Once);
+
+        _emailService.VerifyNoOtherCalls();
+    }
+
+    // Pomoćne metode za pripremu podataka i zajedničke provjere.
 
     private void PrijaviKorisnika(Korisnik? korisnik)
     {
@@ -371,13 +601,17 @@ public class PosaljiObavijestTests
         return odgajatelj;
     }
 
-    private void DodajRoditelja(int id)
+    private Roditelj DodajRoditelja(int id, string? email = null)
     {
-        _context.Roditelji.Add(new Roditelj
+        var roditelj = new Roditelj
         {
             Id = id,
-            ImePrezime = $"Roditelj {id}"
-        });
+            ImePrezime = $"Roditelj {id}",
+            Email = email
+        };
+
+        _context.Roditelji.Add(roditelj);
+        return roditelj;
     }
 
     private void DodajGrupu(int id, Odgajatelj? odgajatelj = null)
@@ -415,7 +649,6 @@ public class PosaljiObavijestTests
     {
         return new PosaljiObavijestInputModel
         {
-            // Namjerno dopuštamo null radi provjere postojeće grane.
             Prima = prima!,
             Naslov = "Test obavijest",
             Poruka = "Test poruka",
