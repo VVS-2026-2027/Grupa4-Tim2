@@ -28,6 +28,7 @@ public class PosaljiObavijestTests
     [TestInitialize]
     public void Priprema()
     {
+        // Svaki test dobija zasebnu bazu u memoriji.
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
@@ -65,7 +66,7 @@ public class PosaljiObavijestTests
         };
     }
 
-    // T01 – korisnik == null je true.
+    // T01 – Pokrivenost odluke: korisnik == null je true.
     // Očekujemo Unauthorized bez spremanja i slanja.
     [TestMethod]
     public async Task PosaljiObavijest_KorisnikNePostoji_VracaUnauthorized()
@@ -106,12 +107,13 @@ public class PosaljiObavijestTests
     }
 
     // T03 – Prima == "svi"; prva foreach petlja ima dva prolaza.
-    // Očekujemo dvije obavijesti, bez slanja e-maila.
+    // Druga petlja se preskače jer e-mail nije odabran.
     [TestMethod]
     public async Task PosaljiObavijest_SviRoditelji_SpremaDvijeObavijesti()
     {
         // Arrange
         var odgajatelj = DodajOdgajatelja(1);
+
         DodajRoditelja(2);
         DodajRoditelja(3);
 
@@ -138,21 +140,11 @@ public class PosaljiObavijestTests
 
         foreach (var obavijest in obavijesti)
         {
-            Assert.AreEqual(input.Naslov, obavijest.Naslov);
-            Assert.AreEqual(input.Poruka, obavijest.Sadrzaj);
-            Assert.AreEqual((int?)1, obavijest.OdgajateljId);
-
-            Assert.AreEqual(
-                KanalSlanja.APLIKACIJA,
-                obavijest.KanalSlanja);
-
-            Assert.AreEqual(
-                StatusObavijesti.POSLANA,
-                obavijest.StatusObavijesti);
-
-            Assert.AreEqual(
-                (DateTime?)obavijest.DatumKreiranja,
-                obavijest.DatumSlanja);
+            ProvjeriZapis(
+                obavijest,
+                input,
+                odgajatelj.Id,
+                KanalSlanja.APLIKACIJA);
         }
 
         Assert.AreEqual(
@@ -163,7 +155,8 @@ public class PosaljiObavijestTests
     }
 
     // T04 – Uspješan TryParse i vlastita grupa.
-    // Provjera različitih roditelja, druge grupe i null roditelja.
+    // Provjeravamo uklanjanje duplikata i uslove LINQ upita:
+    // druga grupa i dijete bez roditelja ne daju primaoce.
     [TestMethod]
     public async Task PosaljiObavijest_VlastitaGrupa_BiraRazliciteRoditelje()
     {
@@ -202,12 +195,14 @@ public class PosaljiObavijestTests
             new[] { 2, 3 },
             obavijesti.Select(o => o.RoditeljId).ToArray());
 
-        Assert.IsTrue(obavijesti.All(o =>
-            o.Naslov == input.Naslov &&
-            o.Sadrzaj == input.Poruka &&
-            o.OdgajateljId == odgajatelj.Id &&
-            o.KanalSlanja == KanalSlanja.APLIKACIJA &&
-            o.StatusObavijesti == StatusObavijesti.POSLANA));
+        foreach (var obavijest in obavijesti)
+        {
+            ProvjeriZapis(
+                obavijest,
+                input,
+                odgajatelj.Id,
+                KanalSlanja.APLIKACIJA);
+        }
 
         ProvjeriUspjehBezEmaila();
     }
@@ -219,6 +214,7 @@ public class PosaljiObavijestTests
     {
         // Arrange
         var odgajatelj = DodajOdgajatelja(1);
+
         DodajGrupu(10, odgajatelj);
         DodajRoditelja(2);
         DodajDijete(101, 10, 2);
@@ -237,7 +233,7 @@ public class PosaljiObavijestTests
     }
 
     // T06 – TryParse je uspješan, ali grupa je tuđa.
-    // Očekujemo prekid bez spremanja i slanja.
+    // Očekujemo izlaz bez spremanja i slanja.
     [TestMethod]
     public async Task PosaljiObavijest_TudjaGrupa_NeSpremaObavijesti()
     {
@@ -265,8 +261,8 @@ public class PosaljiObavijestTests
     }
 
     // T07 – Prima je null: prvi uslov else if je false.
-    // T08 – Prima je "drugo": drugi uslov else if je false.
-    // Provjera rezervnog izbora i uslova LINQ predikata.
+    // T08 – Prima je "drugo": prvi uslov je true, drugi false.
+    // Provjeravamo rezervni izbor, duplikate i LINQ uslove.
     [TestMethod]
     [DataRow(null)]
     [DataRow("drugo")]
@@ -286,9 +282,14 @@ public class PosaljiObavijestTests
         DodajRoditelja(5);
         DodajRoditelja(6);
 
+        // Isti roditelj u dvije vlastite grupe.
         DodajDijete(101, 10, 3);
         DodajDijete(102, 11, 3);
+
+        // Drugi roditelj iz vlastite grupe.
         DodajDijete(103, 11, 4);
+
+        // Isključeni zapisi: tuđa grupa, bez grupe, bez roditelja.
         DodajDijete(104, 20, 5);
         DodajDijete(105, null, 6);
         DodajDijete(106, 10, null);
@@ -312,18 +313,20 @@ public class PosaljiObavijestTests
             new[] { 3, 4 },
             obavijesti.Select(o => o.RoditeljId).ToArray());
 
-        Assert.IsTrue(obavijesti.All(o =>
-            o.OdgajateljId == odgajatelj.Id &&
-            o.Naslov == input.Naslov &&
-            o.Sadrzaj == input.Poruka &&
-            o.KanalSlanja == KanalSlanja.APLIKACIJA &&
-            o.StatusObavijesti == StatusObavijesti.POSLANA));
+        foreach (var obavijest in obavijesti)
+        {
+            ProvjeriZapis(
+                obavijest,
+                input,
+                odgajatelj.Id,
+                KanalSlanja.APLIKACIJA);
+        }
 
         ProvjeriUspjehBezEmaila();
     }
 
-    // T09 – Upit za sve roditelje vraća praznu listu.
-    // Očekujemo izlaz prije obje petlje.
+    // T09 – Prazna lista primalaca.
+    // Metoda završava prije ulaska u obje petlje.
     [TestMethod]
     public async Task PosaljiObavijest_NemaRoditelja_VracaPorukuOGresci()
     {
@@ -343,9 +346,9 @@ public class PosaljiObavijestTests
         await ProvjeriDaNemaPrimalaca(rezultat);
     }
 
-    // T10–T11 – E-mail uključen, aplikacija uključena/isključena.
-    // Pokrivamo oba ishoda drugog uslova izraza za izbor kanala.
-    // Obje petlje imaju jedan prolaz; slanje vraća true.
+    // T10–T11 – E-mail uključen; aplikacija true i false.
+    // Pokrivamo oba ishoda drugog uslova izbora kanala.
+    // Obje petlje imaju jedan prolaz; SendAsync vraća true.
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
@@ -364,6 +367,7 @@ public class PosaljiObavijestTests
         input.PutemAplikacije = putemAplikacije;
 
         var subject = $"[eVrtić] {input.Naslov}";
+
         var body =
             $"Poštovani roditelju {roditelj.ImePrezime},\n\n" +
             $"{input.Poruka}\n\n" +
@@ -388,17 +392,12 @@ public class PosaljiObavijestTests
 
         Assert.HasCount(1, obavijesti);
         Assert.AreEqual(roditelj.Id, obavijesti[0].RoditeljId);
-        Assert.AreEqual((int?)odgajatelj.Id, obavijesti[0].OdgajateljId);
-        Assert.AreEqual(input.Naslov, obavijesti[0].Naslov);
-        Assert.AreEqual(input.Poruka, obavijesti[0].Sadrzaj);
 
-        Assert.AreEqual(
-            KanalSlanja.EMAIL,
-            obavijesti[0].KanalSlanja);
-
-        Assert.AreEqual(
-            StatusObavijesti.POSLANA,
-            obavijesti[0].StatusObavijesti);
+        ProvjeriZapis(
+            obavijesti[0],
+            input,
+            odgajatelj.Id,
+            KanalSlanja.EMAIL);
 
         Assert.AreEqual(
             "Obavijest poslana. Email dostavljen na 1 adresa.",
@@ -412,7 +411,8 @@ public class PosaljiObavijestTests
     }
 
     // T12 – SendAsync vraća false.
-    // Očekujemo sačuvan zapis i poruku da nijedan e-mail nije uspio.
+    // Provjeravamo postojeće ponašanje: zapis ostaje POSLANA,
+    // a poruka prijavljuje da nijedan e-mail nije uspio.
     [TestMethod]
     public async Task PosaljiObavijest_EmailNeuspjesan_PrikazujeNeuspjeh()
     {
@@ -442,21 +442,15 @@ public class PosaljiObavijestTests
         var obavijesti = await _context.Obavijesti.ToListAsync();
 
         Assert.HasCount(1, obavijesti);
+        Assert.AreEqual(roditelj.Id, obavijesti[0].RoditeljId);
 
-        // Provjeravamo postojeće ponašanje metode:
-        // zapis je POSLANA i kada servis vrati false.
-        Assert.AreEqual(
-            StatusObavijesti.POSLANA,
-            obavijesti[0].StatusObavijesti);
+        ProvjeriZapis(
+            obavijesti[0],
+            input,
+            odgajatelj.Id,
+            KanalSlanja.EMAIL);
 
-        Assert.AreEqual(
-            KanalSlanja.EMAIL,
-            obavijesti[0].KanalSlanja);
-
-        Assert.AreEqual(
-            "Obavijest poslana putem aplikacije." +
-            " (Email slanje nije uspjelo ni za jednu adresu.)",
-            _controller.TempData["Uspjeh"]);
+        ProvjeriPorukuNeuspjelogEmaila();
 
         _emailService.Verify(
             s => s.SendAsync(
@@ -468,9 +462,9 @@ public class PosaljiObavijestTests
         _emailService.VerifyNoOtherCalls();
     }
 
-    // T13–T15 – Adresa je null, prazna ili samo razmaci.
+    // T13–T15 – E-mail je null, prazan ili samo razmaci.
     // Pokrivamo true granu IsNullOrWhiteSpace i continue.
-    // Servis se ne poziva, ali se obavijest sprema.
+    // Obavijest se sprema, ali se servis ne poziva.
     [TestMethod]
     [DataRow(null)]
     [DataRow("")]
@@ -499,17 +493,19 @@ public class PosaljiObavijestTests
         Assert.HasCount(1, obavijesti);
         Assert.AreEqual(2, obavijesti[0].RoditeljId);
 
-        Assert.AreEqual(
-            "Obavijest poslana putem aplikacije." +
-            " (Email slanje nije uspjelo ni za jednu adresu.)",
-            _controller.TempData["Uspjeh"]);
+        ProvjeriZapis(
+            obavijesti[0],
+            input,
+            odgajatelj.Id,
+            KanalSlanja.EMAIL);
 
+        ProvjeriPorukuNeuspjelogEmaila();
         _emailService.VerifyNoOtherCalls();
     }
 
     // T16 – Obje petlje imaju tri prolaza.
-    // Jedno slanje uspije, jedno ne uspije, jedna adresa je prazna.
-    // Očekujemo tri zapisa, dva poziva servisa i ispravne brojače.
+    // Jedan uspjeh, jedan neuspjeh i jedna prazna adresa.
+    // Očekujemo tri zapisa, dva poziva servisa i tačne brojače.
     [TestMethod]
     public async Task PosaljiObavijest_MijesaniIshodi_PrikazujeTacneBrojace()
     {
@@ -554,9 +550,22 @@ public class PosaljiObavijestTests
             new[] { 2, 3, 4 },
             obavijesti.Select(o => o.RoditeljId).ToArray());
 
-        Assert.IsTrue(obavijesti.All(o =>
-            o.KanalSlanja == KanalSlanja.EMAIL &&
-            o.StatusObavijesti == StatusObavijesti.POSLANA));
+        foreach (var obavijest in obavijesti)
+        {
+            ProvjeriZapis(
+                obavijest,
+                input,
+                odgajatelj.Id,
+                KanalSlanja.EMAIL);
+        }
+
+        Assert.AreEqual(
+            obavijesti[0].DatumKreiranja,
+            obavijesti[1].DatumKreiranja);
+
+        Assert.AreEqual(
+            obavijesti[0].DatumKreiranja,
+            obavijesti[2].DatumKreiranja);
 
         Assert.AreEqual(
             "Obavijest poslana. Email dostavljen na 1 adresa." +
@@ -578,6 +587,90 @@ public class PosaljiObavijestTests
             Times.Once);
 
         _emailService.VerifyNoOtherCalls();
+    }
+
+    // T17–T20 – Pokrivenost oba ishoda operatora ??.
+    // Null se zamjenjuje praznim tekstom; postojeći tekst se čuva.
+    // Prazan string ostaje prazan string.
+    [TestMethod]
+    [DataRow(null, null)]
+    [DataRow(null, "Poruka")]
+    [DataRow("Naslov", null)]
+    [DataRow("", "")]
+    public async Task PosaljiObavijest_NullIliPrazanTekst_SpremaOcekivaneVrijednosti(
+        string? naslov,
+        string? poruka)
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+        DodajRoditelja(2);
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.Naslov = naslov;
+        input.Poruka = poruka;
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(1, obavijesti);
+
+        var ocekivaniNaslov = naslov is null ? string.Empty : naslov;
+        var ocekivanaPoruka = poruka is null ? string.Empty : poruka;
+
+        Assert.AreEqual(ocekivaniNaslov, obavijesti[0].Naslov);
+        Assert.AreEqual(ocekivanaPoruka, obavijesti[0].Sadrzaj);
+        Assert.AreEqual(2, obavijesti[0].RoditeljId);
+
+        Assert.AreEqual(
+            KanalSlanja.APLIKACIJA,
+            obavijesti[0].KanalSlanja);
+
+        ProvjeriUspjehBezEmaila();
+    }
+
+    // T21 – Oba kanala su false.
+    // Provjeravamo postojeće ponašanje metode:
+    // ipak se sprema obavijest s kanalom APLIKACIJA.
+    [TestMethod]
+    public async Task PosaljiObavijest_ObaKanalaIskljucena_IpakSpremaAplikaciju()
+    {
+        // Arrange
+        var odgajatelj = DodajOdgajatelja(1);
+        DodajRoditelja(2);
+
+        await _context.SaveChangesAsync();
+        PrijaviKorisnika(odgajatelj);
+
+        var input = NapraviUlaz("svi");
+        input.PutemEmaila = false;
+        input.PutemAplikacije = false;
+
+        // Act
+        var rezultat = await _controller.PosaljiObavijest(input);
+
+        // Assert
+        ProvjeriPreusmjeravanje(rezultat);
+
+        var obavijesti = await _context.Obavijesti.ToListAsync();
+
+        Assert.HasCount(1, obavijesti);
+        Assert.AreEqual(2, obavijesti[0].RoditeljId);
+
+        ProvjeriZapis(
+            obavijesti[0],
+            input,
+            odgajatelj.Id,
+            KanalSlanja.APLIKACIJA);
+
+        ProvjeriUspjehBezEmaila();
     }
 
     // Pomoćne metode za pripremu podataka i zajedničke provjere.
@@ -649,6 +742,7 @@ public class PosaljiObavijestTests
     {
         return new PosaljiObavijestInputModel
         {
+            // Namjerni null omogućava testiranje postojeće grane.
             Prima = prima!,
             Naslov = "Test obavijest",
             Poruka = "Test poruka",
@@ -666,6 +760,26 @@ public class PosaljiObavijestTests
             ((RedirectToActionResult)rezultat).ActionName);
     }
 
+    private static void ProvjeriZapis(
+        Obavijest obavijest,
+        PosaljiObavijestInputModel input,
+        int odgajateljId,
+        KanalSlanja kanal)
+    {
+        Assert.AreEqual(input.Naslov, obavijest.Naslov);
+        Assert.AreEqual(input.Poruka, obavijest.Sadrzaj);
+        Assert.AreEqual((int?)odgajateljId, obavijest.OdgajateljId);
+        Assert.AreEqual(kanal, obavijest.KanalSlanja);
+
+        Assert.AreEqual(
+            StatusObavijesti.POSLANA,
+            obavijest.StatusObavijesti);
+
+        Assert.AreEqual(
+            (DateTime?)obavijest.DatumKreiranja,
+            obavijest.DatumSlanja);
+    }
+
     private void ProvjeriUspjehBezEmaila()
     {
         Assert.AreEqual(
@@ -675,6 +789,16 @@ public class PosaljiObavijestTests
         Assert.IsFalse(_controller.TempData.ContainsKey("Greska"));
 
         _emailService.VerifyNoOtherCalls();
+    }
+
+    private void ProvjeriPorukuNeuspjelogEmaila()
+    {
+        Assert.AreEqual(
+            "Obavijest poslana putem aplikacije." +
+            " (Email slanje nije uspjelo ni za jednu adresu.)",
+            _controller.TempData["Uspjeh"]);
+
+        Assert.IsFalse(_controller.TempData.ContainsKey("Greska"));
     }
 
     private async Task ProvjeriDaNemaPrimalaca(IActionResult rezultat)
