@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace EVrtic.Controllers
 {
-    public class DijeteController : Controller
+    public partial class DijeteController : Controller
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<Korisnik> _userManager;

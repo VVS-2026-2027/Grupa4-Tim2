@@ -1,0 +1,255 @@
+Backup for temporarily removed Tuning2 code. Restore manually or ask to reapply.
+
+=== eVrticSistem\Controllers\DijeteController.Tuning.cs: UnosPodatakaTuning2 ===
+		[NonAction]
+		public async Task<IActionResult> UnosPodatakaTuning2(
+			UnosPodatakaViewModel vm, bool novaRegistracija = false)
+		{
+			var korisnik = await _userManager.GetUserAsync(User);
+			if (korisnik == null) return Challenge();
+
+			var dijete = await _context.Djeca.Include(d => d.Alergije).Include(d => d.Bolesti)
+				.FirstOrDefaultAsync(d => d.Id == vm.DijeteId && d.RoditeljId == korisnik.Id);
+			if (dijete == null) return Forbid();
+
+			vm.ImePrezime = Regex.Replace((vm.ImePrezime ?? string.Empty).Trim(), @"\s+", " ");
+
+			if (!ImePrezimeImaNajmanjeDvijeRijeciSaVelikimSlovom(vm.ImePrezime))
+			{
+				ModelState.AddModelError(
+					nameof(vm.ImePrezime),
+					"Ime i prezime djeteta moraju imati najmanje dvije riječi. Svaka riječ mora početi velikim slovom i sadržavati samo slova."
+				);
+			}
+
+			if (!DatumRodjenjaJeUDozvoljenomRasponu(vm.DatumRodjenja))
+			{
+				ModelState.AddModelError(
+					nameof(vm.DatumRodjenja),
+					"Datum rođenja mora biti u prošlosti, dijete mora imati najmanje 3 mjeseca i najviše 7 godina."
+				);
+			}
+
+			var alergijeZaSnimanje = new List<string>(vm.Alergije?.Count ?? 0);
+			var alergijeVidjene = new HashSet<string>(vm.Alergije?.Count ?? 0);
+			var alergijaPredugacka = false;
+			var dupliranaAlergija = false;
+			if (vm.Alergije != null)
+			{
+				foreach (var alergija in vm.Alergije)
+				{
+					if (string.IsNullOrWhiteSpace(alergija)) continue;
+
+					var naziv = alergija.Trim();
+					alergijeZaSnimanje.Add(naziv);
+					if (naziv.Length > 100) alergijaPredugacka = true;
+					if (!alergijeVidjene.Add(naziv.ToLower())) dupliranaAlergija = true;
+				}
+			}
+
+			var bolestiZaSnimanje = new List<string>(vm.Bolesti?.Count ?? 0);
+			var bolestiVidjene = new HashSet<string>(vm.Bolesti?.Count ?? 0);
+			var bolestPredugacka = false;
+			var dupliranaBolest = false;
+			if (vm.Bolesti != null)
+			{
+				foreach (var bolest in vm.Bolesti)
+				{
+					if (string.IsNullOrWhiteSpace(bolest)) continue;
+
+					var naziv = bolest.Trim();
+					bolestiZaSnimanje.Add(naziv);
+					if (naziv.Length > 100) bolestPredugacka = true;
+					if (!bolestiVidjene.Add(naziv.ToLower())) dupliranaBolest = true;
+				}
+			}
+
+			if (alergijaPredugacka)
+				ModelState.AddModelError("Alergije", "Svaka alergija može imati najviše 100 slova.");
+
+			if (bolestPredugacka)
+				ModelState.AddModelError("Bolesti", "Svaka bolest/stanje može imati najviše 100 slova.");
+
+			if (dupliranaAlergija)
+				ModelState.AddModelError("Alergije", "Lista alergija sadrži duplikate.");
+
+			if (dupliranaBolest)
+				ModelState.AddModelError("Bolesti", "Lista bolesti sadrži duplikate.");
+
+			if (!ModelState.IsValid)
+			{
+				ViewData["NovaRegistracija"] = novaRegistracija;
+				return View(vm);
+			}
+
+			dijete.ImePrezime = vm.ImePrezime.Trim();
+			dijete.DatumRodjenja = vm.DatumRodjenja;
+			dijete.DodatnaNapomena = vm.DodatnaNapomena?.Trim() ?? string.Empty;
+
+			_context.AlergijeDjece.RemoveRange(dijete.Alergije);
+			foreach (var naziv in alergijeZaSnimanje)
+				_context.AlergijeDjece.Add(new AlergijaDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+			_context.BolestiDjece.RemoveRange(dijete.Bolesti);
+			foreach (var naziv in bolestiZaSnimanje)
+				_context.BolestiDjece.Add(new BolestDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+			await _context.SaveChangesAsync();
+			return RedirectToAction("RoditeljHome", "Home");
+		}
+
+=== VVS.Projekat2.Tests\Merisa\DijeteControllerTuning2Tests.cs (entire file) ===
+using System.Security.Claims;
+using EVrtic.Controllers;
+using EVrtic.Data;
+using EVrtic.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Moq;
+
+namespace VVS.Projekat2.Tests.Merisa;
+
+[TestClass]
+public class DijeteControllerTuning2Tests
+{
+	[TestMethod]
+	public async Task UnosPodatakaTuning2_ValidneListe_IstiUpisKaoOriginal()
+	{
+		var original = await Izvrsi(tuning2: false, validno: true);
+		var tuning2 = await Izvrsi(tuning2: true, validno: true);
+
+		Assert.AreEqual(original.Rezultat, tuning2.Rezultat);
+		Assert.AreEqual("RedirectToActionResult", tuning2.Rezultat);
+		Assert.AreEqual("RoditeljHome", tuning2.Akcija);
+		Assert.AreEqual("Home", tuning2.Kontroler);
+		Assert.AreEqual(original.Ime, tuning2.Ime);
+		Assert.AreEqual(original.Napomena, tuning2.Napomena);
+		CollectionAssert.AreEqual(original.Alergije, tuning2.Alergije);
+		CollectionAssert.AreEqual(original.Bolesti, tuning2.Bolesti);
+	}
+
+	[TestMethod]
+	public async Task UnosPodatakaTuning2_NevalidneListe_IsteGreskeIBezUpisaKaoOriginal()
+	{
+		var original = await Izvrsi(tuning2: false, validno: false);
+		var tuning2 = await Izvrsi(tuning2: true, validno: false);
+
+		Assert.AreEqual(original.Rezultat, tuning2.Rezultat);
+		Assert.AreEqual("ViewResult", tuning2.Rezultat);
+		CollectionAssert.AreEqual(original.Greske, tuning2.Greske);
+		CollectionAssert.AreEqual(original.Alergije, tuning2.Alergije);
+		CollectionAssert.AreEqual(original.Bolesti, tuning2.Bolesti);
+		Assert.AreEqual(original.Ime, tuning2.Ime);
+		Assert.AreEqual(original.Napomena, tuning2.Napomena);
+	}
+
+	private static async Task<RezultatUnosa> Izvrsi(bool tuning2, bool validno)
+	{
+		const int roditeljId = 1;
+		var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+			.UseInMemoryDatabase(Guid.NewGuid().ToString(), new InMemoryDatabaseRoot())
+			.Options;
+		int dijeteId;
+		using (var context = new ApplicationDbContext(options))
+		{
+			var dijete = new Dijete
+			{
+				ImePrezime = "Postojeće Ime",
+				IdentifikacioniKod = "TEST0001",
+				DatumRodjenja = DateTime.Today.AddYears(-5),
+				DodatnaNapomena = "Postojeća napomena",
+				RoditeljId = roditeljId,
+				Aktivno = true
+			};
+			context.Djeca.Add(dijete);
+			await context.SaveChangesAsync();
+			dijeteId = dijete.Id;
+			context.AlergijeDjece.Add(new AlergijaDjeteta { DijeteId = dijeteId, Naziv = "Stara alergija" });
+			context.BolestiDjece.Add(new BolestDjeteta { DijeteId = dijeteId, Naziv = "Stara bolest" });
+			await context.SaveChangesAsync();
+		}
+
+		var roditelj = new Korisnik { Id = roditeljId, UserName = "roditelj" };
+		var userManager = new Mock<UserManager<Korisnik>>(
+			Mock.Of<IUserStore<Korisnik>>(), null!, null!, null!, null!, null!, null!, null!, null!);
+		userManager.Setup(manager => manager.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
+			.ReturnsAsync(roditelj);
+
+		IActionResult rezultat;
+		string[] greske;
+		using (var context = new ApplicationDbContext(options))
+		{
+			var controller = new DijeteController(context, userManager.Object)
+			{
+				ControllerContext = new ControllerContext
+				{
+					HttpContext = new DefaultHttpContext()
+				}
+			};
+			var model = new UnosPodatakaViewModel
+			{
+				DijeteId = dijeteId,
+				ImePrezime = validno ? "Amar Hadžić" : "amar",
+				DatumRodjenja = validno ? DateTime.Today.AddYears(-4) : DateTime.Today.AddMonths(-1),
+				DodatnaNapomena = validno ? "Nova napomena" : "Ne smije se upisati",
+				Alergije = validno
+					? new List<string> { "Mlijeko", "Jaja", "Kikiriki", "Lješnjak" }
+					: new List<string> { "Mlijeko", " mlijeko ", new string('a', 101) },
+				Bolesti = validno
+					? new List<string> { "Astma", "Dijabetes", "Ekcem", "Rinitis" }
+					: new List<string> { "Astma", "ASTMA", new string('b', 101) }
+			};
+			rezultat = tuning2
+				? await controller.UnosPodatakaTuning2(model)
+				: await controller.UnosPodataka(model);
+			greske = controller.ModelState.Values
+				.SelectMany(value => value.Errors)
+				.Select(error => error.ErrorMessage)
+				.OrderBy(error => error)
+				.ToArray();
+		}
+
+		using var verification = new ApplicationDbContext(options);
+		var sacuvano = await verification.Djeca
+			.Include(dijete => dijete.Alergije)
+			.Include(dijete => dijete.Bolesti)
+			.SingleAsync(dijete => dijete.Id == dijeteId);
+
+		var redirect = rezultat as RedirectToActionResult;
+		return new RezultatUnosa(
+			rezultat.GetType().Name,
+			redirect?.ActionName,
+			redirect?.ControllerName,
+			greske,
+			sacuvano.ImePrezime,
+			sacuvano.DodatnaNapomena,
+			sacuvano.Alergije.Select(alergija => alergija.Naziv).OrderBy(naziv => naziv).ToArray(),
+			sacuvano.Bolesti.Select(bolest => bolest.Naziv).OrderBy(naziv => naziv).ToArray());
+	}
+
+	private sealed record RezultatUnosa(
+		string Rezultat,
+		string? Akcija,
+		string? Kontroler,
+		string[] Greske,
+		string Ime,
+		string Napomena,
+		string[] Alergije,
+		string[] Bolesti);
+}
+
+=== Benchmark changes to restore ===
+In UnosPodatakaBenchmarks.Setup, remove these 4 lines:
+		var tuning2Rezultat = await Tuning2();
+		ProvjeriPreusmjeravanje(tuning2Rezultat);
+		await ProvjeriSacuvanePodatke();
+
+Also remove this method:
+	[Benchmark]
+	public Task<IActionResult> Tuning2()
+	{
+		return Izvrsi(controller => controller.UnosPodatakaTuning2(_model));
+	}
