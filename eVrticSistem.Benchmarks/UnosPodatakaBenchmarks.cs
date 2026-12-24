@@ -76,6 +76,10 @@ public class UnosPodatakaBenchmarks
         var tuning2Rezultat = await Tuning2();
         ProvjeriPreusmjeravanje(tuning2Rezultat);
         await ProvjeriSacuvanePodatke();
+
+        var tuning3Rezultat = await Tuning3();
+        ProvjeriPreusmjeravanje(tuning3Rezultat);
+        await ProvjeriSacuvanePodatke();
     }
 
     [Benchmark(Baseline = true)]
@@ -94,6 +98,12 @@ public class UnosPodatakaBenchmarks
     public Task<IActionResult> Tuning2()
     {
         return Izvrsi(controller => controller.UnosPodatakaTuning2(_model));
+    }
+
+    [Benchmark]
+    public Task<IActionResult> Tuning3()
+    {
+        return Izvrsi(controller => controller.UnosPodatakaTuning3(_model));
     }
 
     private async Task<IActionResult> Izvrsi(
