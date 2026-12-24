@@ -247,6 +247,7 @@ namespace EVrtic.Controllers
             return View(vm);
         }
 
+        //metoda clan3
         [HttpPost, ValidateAntiForgeryToken]
         [Authorize(Roles = "RODITELJ")]
         public async Task<IActionResult> UnosPodataka(UnosPodatakaViewModel vm, bool novaRegistracija = false)
