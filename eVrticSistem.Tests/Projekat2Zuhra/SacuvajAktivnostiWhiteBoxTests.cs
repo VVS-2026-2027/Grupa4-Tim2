@@ -271,3 +271,15 @@ public class SacuvajAktivnosti1Tests : SacuvajAktivnostiWhiteBoxTests
         _kontroler.SacuvajAktivnosti1(101, datum, dorucak, statusDorucka,
             rucak, statusRucka, ps, pm, ks, km, napomena);
 }
+
+// Isti white-box scenariji za verziju 2 (code tuning 2).
+[TestClass]
+public class SacuvajAktivnosti2Tests : SacuvajAktivnostiWhiteBoxTests
+{
+    protected override Task<IActionResult> Sacuvaj(
+        string? ps = null, string? pm = null, string? ks = null, string? km = null,
+        string datum = "2026-11-18", string? dorucak = "Kasa", string? statusDorucka = "0",
+        string? rucak = "Supa", string? statusRucka = "0", string? napomena = "Napomena") =>
+        _kontroler.SacuvajAktivnosti2(101, datum, dorucak, statusDorucka,
+            rucak, statusRucka, ps, pm, ks, km, napomena);
+}
