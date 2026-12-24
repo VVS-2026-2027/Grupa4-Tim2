@@ -17,7 +17,7 @@ public class SacuvajAktivnostiWhiteBoxTests
     private const string Datum = "2026-11-18";
 
     private ApplicationDbContext _db = null!;
-    private DnevniIzvjestajController _kontroler = null!;
+    protected DnevniIzvjestajController _kontroler = null!;
 
     [TestInitialize]
     public void Priprema() => _db = BelmaTestPomocne.NoviKontekst();
@@ -42,7 +42,7 @@ public class SacuvajAktivnostiWhiteBoxTests
         NapraviKontroler(PrijavljeniKorisnik());
     }
 
-    private Task<IActionResult> Sacuvaj(
+    protected virtual Task<IActionResult> Sacuvaj(
         string? ps = null, string? pm = null, string? ks = null, string? km = null,
         string datum = Datum, string? dorucak = "Kasa", string? statusDorucka = "0",
         string? rucak = "Supa", string? statusRucka = "0", string? napomena = "Napomena") =>
@@ -258,4 +258,16 @@ public class SacuvajAktivnostiWhiteBoxTests
         Assert.AreEqual(string.Empty, izvjestaj.Rucak);
         Assert.AreEqual(string.Empty, izvjestaj.NapomenaAktivnosti);
     }
+}
+
+// Isti white-box scenariji za verziju 1 (code tuning 1).
+[TestClass]
+public class SacuvajAktivnosti1Tests : SacuvajAktivnostiWhiteBoxTests
+{
+    protected override Task<IActionResult> Sacuvaj(
+        string? ps = null, string? pm = null, string? ks = null, string? km = null,
+        string datum = "2026-11-18", string? dorucak = "Kasa", string? statusDorucka = "0",
+        string? rucak = "Supa", string? statusRucka = "0", string? napomena = "Napomena") =>
+        _kontroler.SacuvajAktivnosti1(101, datum, dorucak, statusDorucka,
+            rucak, statusRucka, ps, pm, ks, km, napomena);
 }
