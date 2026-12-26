@@ -69,6 +69,33 @@ public class DijeteControllerRefactoringTests
     }
 
     [TestMethod]
+    public async Task UnosPodatakaRefaktor3_ValidniPodaci_IstiUpisKaoOriginal()
+    {
+        var original = await Izvrsi("  Amar   Hadžić  ", validno: true);
+        var refaktor = await Izvrsi("  Amar   Hadžić  ", validno: true, refaktor3: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        Assert.AreEqual(original.Ime, refaktor.Ime);
+        Assert.AreEqual(original.Napomena, refaktor.Napomena);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor3_NevalidnoImeIDatum_IsteGreskeKaoOriginal()
+    {
+        var original = await Izvrsi("amar", validno: false);
+        var refaktor = await Izvrsi("amar", validno: false, refaktor3: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("ViewResult", refaktor.Rezultat);
+        CollectionAssert.AreEquivalent(original.Greske, refaktor.Greske);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
     public async Task UnosPodatakaRefaktor1_GranicaOdStoZnakova_IstiRezultatKaoOriginal()
     {
         var original = await Izvrsi("Amar Hadžić", validno: true, duzinaStavke: 100);
@@ -82,7 +109,7 @@ public class DijeteControllerRefactoringTests
 
     private static async Task<RezultatUnosa> Izvrsi(
         string ime, bool validno, bool refaktor1 = false, int duzinaStavke = 10,
-        bool refaktor2 = false)
+        bool refaktor2 = false, bool refaktor3 = false)
     {
         const int roditeljId = 1;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -145,7 +172,9 @@ public class DijeteControllerRefactoringTests
                 Bolesti = bolesti
             };
 
-            if (refaktor2)
+            if (refaktor3)
+                rezultat = await controller.UnosPodatakaRefaktor3(model);
+            else if (refaktor2)
                 rezultat = await controller.UnosPodatakaRefaktor2(model);
             else
                 rezultat = refaktor1
