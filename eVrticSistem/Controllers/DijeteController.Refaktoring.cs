@@ -304,6 +304,116 @@ namespace EVrtic.Controllers
             return RedirectToAction("RoditeljHome", "Home");
         }
 
+        [NonAction]
+        public async Task<IActionResult> UnosPodatakaRefaktor4(
+            UnosPodatakaViewModel vm, bool novaRegistracija = false)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Challenge();
+
+            var dijete = await _context.Djeca.Include(d => d.Alergije).Include(d => d.Bolesti)
+                .FirstOrDefaultAsync(d => d.Id == vm.DijeteId && d.RoditeljId == korisnik.Id);
+            if (dijete == null) return Forbid();
+
+            vm.ImePrezime = NormalizujImeRefaktor1(vm.ImePrezime);
+            DodajValidacijskeGreskeOsnovnihPodatakaRefaktor3(vm);
+
+            var (alergijeZaSnimanje, alergijaPredugacka, dupliranaAlergija) =
+                ObradiStavkeRefaktor2(vm.Alergije);
+            var (bolestiZaSnimanje, bolestPredugacka, dupliranaBolest) =
+                ObradiStavkeRefaktor2(vm.Bolesti);
+
+            if (alergijaPredugacka)
+                ModelState.AddModelError("Alergije", "Svaka alergija može imati najviše 100 slova.");
+            if (bolestPredugacka)
+                ModelState.AddModelError("Bolesti", "Svaka bolest/stanje može imati najviše 100 slova.");
+            if (dupliranaAlergija)
+                ModelState.AddModelError("Alergije", "Lista alergija sadrži duplikate.");
+            if (dupliranaBolest)
+                ModelState.AddModelError("Bolesti", "Lista bolesti sadrži duplikate.");
+
+            if (!ModelState.IsValid)
+            {
+                ViewData["NovaRegistracija"] = novaRegistracija;
+                return View(vm);
+            }
+
+            await SnimiPodatkeRefaktor4(dijete, vm, alergijeZaSnimanje, bolestiZaSnimanje);
+            return RedirectToAction("RoditeljHome", "Home");
+        }
+
+        private async Task SnimiPodatkeRefaktor4(
+            Dijete dijete,
+            UnosPodatakaViewModel vm,
+            List<string> alergije,
+            List<string> bolesti)
+        {
+            dijete.ImePrezime = vm.ImePrezime.Trim();
+            dijete.DatumRodjenja = vm.DatumRodjenja;
+            dijete.DodatnaNapomena = vm.DodatnaNapomena?.Trim() ?? string.Empty;
+
+            _context.AlergijeDjece.RemoveRange(dijete.Alergije);
+            foreach (var naziv in alergije)
+                _context.AlergijeDjece.Add(new AlergijaDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+            _context.BolestiDjece.RemoveRange(dijete.Bolesti);
+            foreach (var naziv in bolesti)
+                _context.BolestiDjece.Add(new BolestDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+            await _context.SaveChangesAsync();
+        }
+
+        [NonAction]
+        public async Task<IActionResult> UnosPodatakaRefaktor5(
+            UnosPodatakaViewModel vm, bool novaRegistracija = false)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Challenge();
+
+            var dijete = await _context.Djeca.Include(d => d.Alergije).Include(d => d.Bolesti)
+                .FirstOrDefaultAsync(d => d.Id == vm.DijeteId && d.RoditeljId == korisnik.Id);
+            if (dijete == null) return Forbid();
+
+            vm.ImePrezime = NormalizujImeRefaktor1(vm.ImePrezime);
+            DodajValidacijskeGreskeOsnovnihPodatakaRefaktor3(vm);
+
+            var (alergijeZaSnimanje, alergijaPredugacka, dupliranaAlergija) =
+                ObradiStavkeRefaktor2(vm.Alergije);
+            var (bolestiZaSnimanje, bolestPredugacka, dupliranaBolest) =
+                ObradiStavkeRefaktor2(vm.Bolesti);
+
+            DodajValidacijskeGreskeStavkiRefaktor5(
+                alergijaPredugacka,
+                dupliranaAlergija,
+                bolestPredugacka,
+                dupliranaBolest);
+
+            if (!ModelState.IsValid)
+            {
+                ViewData["NovaRegistracija"] = novaRegistracija;
+                return View(vm);
+            }
+
+            await SnimiPodatkeRefaktor4(dijete, vm, alergijeZaSnimanje, bolestiZaSnimanje);
+            return RedirectToAction("RoditeljHome", "Home");
+        }
+
+        private void DodajValidacijskeGreskeStavkiRefaktor5(
+            bool alergijaPredugacka,
+            bool dupliranaAlergija,
+            bool bolestPredugacka,
+            bool dupliranaBolest)
+        {
+            if (alergijaPredugacka)
+                ModelState.AddModelError("Alergije", "Svaka alergija može imati najviše 100 slova.");
+            if (dupliranaAlergija)
+                ModelState.AddModelError("Alergije", "Lista alergija sadrži duplikate.");
+            if (bolestPredugacka)
+                ModelState.AddModelError("Bolesti", "Svaka bolest/stanje može imati najviše 100 slova.");
+            if (dupliranaBolest)
+                ModelState.AddModelError("Bolesti", "Lista bolesti sadrži duplikate.");
+        }
+
         private void DodajValidacijskeGreskeOsnovnihPodatakaRefaktor3(UnosPodatakaViewModel vm)
         {
             if (!ImePrezimeImaNajmanjeDvijeRijeciSaVelikimSlovom(vm.ImePrezime))

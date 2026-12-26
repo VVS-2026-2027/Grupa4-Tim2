@@ -96,6 +96,61 @@ public class DijeteControllerRefactoringTests
     }
 
     [TestMethod]
+    public async Task UnosPodatakaRefaktor4_ValidniPodaci_IstiUpisKaoOriginal()
+    {
+        var original = await Izvrsi("  Amar   Hadžić  ", validno: true);
+        var refaktor = await Izvrsi("  Amar   Hadžić  ", validno: true, refaktor4: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        Assert.AreEqual(original.Ime, refaktor.Ime);
+        Assert.AreEqual("Amar Hadžić", refaktor.Ime);
+        Assert.AreEqual(original.Napomena, refaktor.Napomena);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor4_NevalidanDatum_IsteGreskeKaoOriginal()
+    {
+        var original = await Izvrsi("Amar Hadžić", validno: false);
+        var refaktor = await Izvrsi("Amar Hadžić", validno: false, refaktor4: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("ViewResult", refaktor.Rezultat);
+        CollectionAssert.AreEquivalent(original.Greske, refaktor.Greske);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor5_ValidniPodaci_IstiUpisKaoOriginal()
+    {
+        var original = await Izvrsi("  Amar   Hadžić  ", validno: true);
+        var refaktor = await Izvrsi("  Amar   Hadžić  ", validno: true, refaktor5: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        Assert.AreEqual(original.Ime, refaktor.Ime);
+        Assert.AreEqual("Amar Hadžić", refaktor.Ime);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor5_DugeIDupliraneStavke_IsteGreskeKaoOriginal()
+    {
+        var original = await Izvrsi("Amar Hadžić", validno: false, duzinaStavke: 101);
+        var refaktor = await Izvrsi("Amar Hadžić", validno: false, duzinaStavke: 101, refaktor5: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("ViewResult", refaktor.Rezultat);
+        CollectionAssert.AreEquivalent(original.Greske, refaktor.Greske);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
     public async Task UnosPodatakaRefaktor1_GranicaOdStoZnakova_IstiRezultatKaoOriginal()
     {
         var original = await Izvrsi("Amar Hadžić", validno: true, duzinaStavke: 100);
@@ -109,7 +164,8 @@ public class DijeteControllerRefactoringTests
 
     private static async Task<RezultatUnosa> Izvrsi(
         string ime, bool validno, bool refaktor1 = false, int duzinaStavke = 10,
-        bool refaktor2 = false, bool refaktor3 = false)
+        bool refaktor2 = false, bool refaktor3 = false, bool refaktor4 = false,
+        bool refaktor5 = false)
     {
         const int roditeljId = 1;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -172,7 +228,11 @@ public class DijeteControllerRefactoringTests
                 Bolesti = bolesti
             };
 
-            if (refaktor3)
+            if (refaktor5)
+                rezultat = await controller.UnosPodatakaRefaktor5(model);
+            else if (refaktor4)
+                rezultat = await controller.UnosPodatakaRefaktor4(model);
+            else if (refaktor3)
                 rezultat = await controller.UnosPodatakaRefaktor3(model);
             else if (refaktor2)
                 rezultat = await controller.UnosPodatakaRefaktor2(model);
