@@ -1,0 +1,147 @@
+using System.Security.Claims;
+using EVrtic.Controllers;
+using EVrtic.Data;
+using EVrtic.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+
+namespace VVS.Projekat2.Tests.Merisa;
+
+[TestClass]
+public class DijeteControllerRefactoringTests
+{
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor1_ValidniPodaci_IstiUpisKaoOriginal()
+    {
+        var original = await Izvrsi(ime: "  Amar   Hadžić  ", validno: true);
+        var refaktor = await Izvrsi(ime: "  Amar   Hadžić  ", validno: true, refaktor1: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        Assert.AreEqual(original.Ime, refaktor.Ime);
+        Assert.AreEqual("Amar Hadžić", refaktor.Ime);
+        Assert.AreEqual(original.Napomena, refaktor.Napomena);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor1_DupliraneStavke_IsteGreskeKaoOriginal()
+    {
+        var original = await Izvrsi("Amar Hadžić", validno: false);
+        var refaktor = await Izvrsi("Amar Hadžić", validno: false, refaktor1: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        CollectionAssert.AreEqual(original.Greske, refaktor.Greske);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor1_GranicaOdStoZnakova_IstiRezultatKaoOriginal()
+    {
+        var original = await Izvrsi("Amar Hadžić", validno: true, duzinaStavke: 100);
+        var refaktor = await Izvrsi("Amar Hadžić", validno: true, duzinaStavke: 100, refaktor1: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    private static async Task<RezultatUnosa> Izvrsi(
+        string ime, bool validno, bool refaktor1 = false, int duzinaStavke = 10)
+    {
+        const int roditeljId = 1;
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        int dijeteId;
+
+        using (var context = new ApplicationDbContext(options))
+        {
+            var dijete = new Dijete
+            {
+                ImePrezime = "Postojeće Ime",
+                IdentifikacioniKod = "TEST0001",
+                DatumRodjenja = DateTime.Today.AddYears(-5),
+                DodatnaNapomena = "Postojeća napomena",
+                RoditeljId = roditeljId,
+                Aktivno = true
+            };
+            context.Djeca.Add(dijete);
+            await context.SaveChangesAsync();
+            dijeteId = dijete.Id;
+        }
+
+        var roditelj = new Korisnik { Id = roditeljId, UserName = "roditelj" };
+        var userManager = new Mock<UserManager<Korisnik>>(
+            Mock.Of<IUserStore<Korisnik>>(), null!, null!, null!, null!, null!, null!, null!, null!);
+        userManager.Setup(manager => manager.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
+            .ReturnsAsync(roditelj);
+
+        IActionResult rezultat;
+        string[] greske;
+        using (var context = new ApplicationDbContext(options))
+        {
+            var controller = new DijeteController(context, userManager.Object)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext()
+                }
+            };
+
+            var alergije = validno
+                ? new List<string> { "Mlijeko", new string('a', duzinaStavke) }
+                : new List<string> { "Mlijeko", " mlijeko " };
+            var bolesti = validno
+                ? new List<string> { "Astma", new string('b', duzinaStavke) }
+                : new List<string> { "Astma", " ASTMA " };
+
+            var model = new UnosPodatakaViewModel
+            {
+                DijeteId = dijeteId,
+                ImePrezime = ime,
+                DatumRodjenja = validno ? DateTime.Today.AddYears(-4) : DateTime.Today.AddMonths(-1),
+                DodatnaNapomena = "Nova napomena",
+                Alergije = alergije,
+                Bolesti = bolesti
+            };
+
+            rezultat = refaktor1
+                ? await controller.UnosPodatakaRefaktor1(model)
+                : await controller.UnosPodataka(model);
+
+            greske = controller.ModelState.Values
+                .SelectMany(value => value.Errors)
+                .Select(error => error.ErrorMessage)
+                .ToArray();
+        }
+
+        using var verification = new ApplicationDbContext(options);
+        var sacuvano = await verification.Djeca
+            .Include(dijete => dijete.Alergije)
+            .Include(dijete => dijete.Bolesti)
+            .SingleAsync(dijete => dijete.Id == dijeteId);
+
+        return new RezultatUnosa(
+            rezultat.GetType().Name,
+            greske,
+            sacuvano.ImePrezime,
+            sacuvano.DodatnaNapomena,
+            sacuvano.Alergije.Select(alergija => alergija.Naziv).OrderBy(naziv => naziv).ToArray(),
+            sacuvano.Bolesti.Select(bolest => bolest.Naziv).OrderBy(naziv => naziv).ToArray());
+    }
+
+    private sealed record RezultatUnosa(
+        string Rezultat,
+        string[] Greske,
+        string Ime,
+        string Napomena,
+        string[] Alergije,
+        string[] Bolesti);
+}
