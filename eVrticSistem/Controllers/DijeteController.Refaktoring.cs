@@ -154,5 +154,99 @@ namespace EVrtic.Controllers
                 }
             });
         }
+
+        [NonAction]
+        public async Task<IActionResult> UnosPodatakaRefaktor2(
+            UnosPodatakaViewModel vm, bool novaRegistracija = false)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Challenge();
+
+            var dijete = await _context.Djeca.Include(d => d.Alergije).Include(d => d.Bolesti)
+                .FirstOrDefaultAsync(d => d.Id == vm.DijeteId && d.RoditeljId == korisnik.Id);
+            if (dijete == null) return Forbid();
+
+            vm.ImePrezime = NormalizujImeRefaktor1(vm.ImePrezime);
+
+            if (!ImePrezimeImaNajmanjeDvijeRijeciSaVelikimSlovom(vm.ImePrezime))
+            {
+                ModelState.AddModelError(
+                    nameof(vm.ImePrezime),
+                    "Ime i prezime djeteta moraju imati najmanje dvije riječi. Svaka riječ mora početi velikim slovom i sadržavati samo slova."
+                );
+            }
+
+            if (!DatumRodjenjaJeUDozvoljenomRasponu(vm.DatumRodjenja))
+            {
+                ModelState.AddModelError(
+                    nameof(vm.DatumRodjenja),
+                    "Datum rođenja mora biti u prošlosti, dijete mora imati najmanje 3 mjeseca i najviše 7 godina."
+                );
+            }
+
+            var (alergijeZaSnimanje, alergijaPredugacka, dupliranaAlergija) =
+                ObradiStavkeRefaktor2(vm.Alergije);
+
+            var (bolestiZaSnimanje, bolestPredugacka, dupliranaBolest) =
+                ObradiStavkeRefaktor2(vm.Bolesti);
+
+            if (alergijaPredugacka)
+                ModelState.AddModelError("Alergije", "Svaka alergija može imati najviše 100 slova.");
+
+            if (bolestPredugacka)
+                ModelState.AddModelError("Bolesti", "Svaka bolest/stanje može imati najviše 100 slova.");
+
+            if (dupliranaAlergija)
+                ModelState.AddModelError("Alergije", "Lista alergija sadrži duplikate.");
+
+            if (dupliranaBolest)
+                ModelState.AddModelError("Bolesti", "Lista bolesti sadrži duplikate.");
+
+            if (!ModelState.IsValid)
+            {
+                ViewData["NovaRegistracija"] = novaRegistracija;
+                return View(vm);
+            }
+
+            dijete.ImePrezime = vm.ImePrezime.Trim();
+            dijete.DatumRodjenja = vm.DatumRodjenja;
+            dijete.DodatnaNapomena = vm.DodatnaNapomena?.Trim() ?? string.Empty;
+
+            _context.AlergijeDjece.RemoveRange(dijete.Alergije);
+            foreach (var naziv in alergijeZaSnimanje)
+                _context.AlergijeDjece.Add(new AlergijaDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+            _context.BolestiDjece.RemoveRange(dijete.Bolesti);
+            foreach (var naziv in bolestiZaSnimanje)
+                _context.BolestiDjece.Add(new BolestDjeteta { DijeteId = dijete.Id, Naziv = naziv });
+
+            await _context.SaveChangesAsync();
+            return RedirectToAction("RoditeljHome", "Home");
+        }
+
+        private static (List<string> StavkeZaSnimanje, bool Predugacka, bool Duplikat)
+            ObradiStavkeRefaktor2(List<string>? stavke)
+        {
+            var stavkeZaSnimanje = new List<string>(stavke?.Count ?? 0);
+            var vidjeneStavke = new HashSet<string>(stavke?.Count ?? 0);
+            var predugacka = false;
+            var duplikat = false;
+
+            if (stavke == null) return (stavkeZaSnimanje, predugacka, duplikat);
+
+            foreach (var stavka in stavke)
+            {
+                if (string.IsNullOrWhiteSpace(stavka)) continue;
+
+                var naziv = stavka.Trim();
+                stavkeZaSnimanje.Add(naziv);
+                if (naziv.Length > MaksimalnaDuzinaStavkeRefaktor1)
+                    predugacka = true;
+                if (!vidjeneStavke.Add(naziv.ToLower()))
+                    duplikat = true;
+            }
+
+            return (stavkeZaSnimanje, predugacka, duplikat);
+        }
     }
 }

@@ -41,6 +41,34 @@ public class DijeteControllerRefactoringTests
     }
 
     [TestMethod]
+    public async Task UnosPodatakaRefaktor2_ValidniPodaci_IstiUpisKaoOriginal()
+    {
+        var original = await Izvrsi(ime: "  Amar   Hadžić  ", validno: true);
+        var refaktor = await Izvrsi(ime: "  Amar   Hadžić  ", validno: true, refaktor2: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("RedirectToActionResult", refaktor.Rezultat);
+        Assert.AreEqual(original.Ime, refaktor.Ime);
+        Assert.AreEqual("Amar Hadžić", refaktor.Ime);
+        Assert.AreEqual(original.Napomena, refaktor.Napomena);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
+    public async Task UnosPodatakaRefaktor2_PredugackeIDupliraneStavke_IsteGreskeKaoOriginal()
+    {
+        var original = await Izvrsi("Amar Hadžić", validno: false, duzinaStavke: 101);
+        var refaktor = await Izvrsi("Amar Hadžić", validno: false, duzinaStavke: 101, refaktor2: true);
+
+        Assert.AreEqual(original.Rezultat, refaktor.Rezultat);
+        Assert.AreEqual("ViewResult", refaktor.Rezultat);
+        CollectionAssert.AreEquivalent(original.Greske, refaktor.Greske);
+        CollectionAssert.AreEqual(original.Alergije, refaktor.Alergije);
+        CollectionAssert.AreEqual(original.Bolesti, refaktor.Bolesti);
+    }
+
+    [TestMethod]
     public async Task UnosPodatakaRefaktor1_GranicaOdStoZnakova_IstiRezultatKaoOriginal()
     {
         var original = await Izvrsi("Amar Hadžić", validno: true, duzinaStavke: 100);
@@ -53,7 +81,8 @@ public class DijeteControllerRefactoringTests
     }
 
     private static async Task<RezultatUnosa> Izvrsi(
-        string ime, bool validno, bool refaktor1 = false, int duzinaStavke = 10)
+        string ime, bool validno, bool refaktor1 = false, int duzinaStavke = 10,
+        bool refaktor2 = false)
     {
         const int roditeljId = 1;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -97,10 +126,14 @@ public class DijeteControllerRefactoringTests
 
             var alergije = validno
                 ? new List<string> { "Mlijeko", new string('a', duzinaStavke) }
-                : new List<string> { "Mlijeko", " mlijeko " };
+                : duzinaStavke == 101
+                    ? new List<string> { new string('a', 101), "Mlijeko", " mlijeko " }
+                    : new List<string> { "Mlijeko", " mlijeko " };
             var bolesti = validno
                 ? new List<string> { "Astma", new string('b', duzinaStavke) }
-                : new List<string> { "Astma", " ASTMA " };
+                : duzinaStavke == 101
+                    ? new List<string> { new string('b', 101), "Astma", " ASTMA " }
+                    : new List<string> { "Astma", " ASTMA " };
 
             var model = new UnosPodatakaViewModel
             {
@@ -112,9 +145,12 @@ public class DijeteControllerRefactoringTests
                 Bolesti = bolesti
             };
 
-            rezultat = refaktor1
-                ? await controller.UnosPodatakaRefaktor1(model)
-                : await controller.UnosPodataka(model);
+            if (refaktor2)
+                rezultat = await controller.UnosPodatakaRefaktor2(model);
+            else
+                rezultat = refaktor1
+                    ? await controller.UnosPodatakaRefaktor1(model)
+                    : await controller.UnosPodataka(model);
 
             greske = controller.ModelState.Values
                 .SelectMany(value => value.Errors)
