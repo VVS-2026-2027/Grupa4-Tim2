@@ -6,8 +6,6 @@
 * **Analizirana metoda:** `DnevniIzvjestajController.SacuvajAktivnosti()`
 
 
-> **Napomena za studente:** Popunjavajte isključivo polja označena u uglastim zagradama `[...]`. Držite se ograničenja broja rečenica - duži generički tekstovi se neće čitati niti bodovati. Svi dokazi (slike, logovi) moraju biti commitovani u repozitorij u folderu `/dodatak_izvjestaju/ime_studenta`.
-
 ---
 
 ## 0. Proširenje metode
