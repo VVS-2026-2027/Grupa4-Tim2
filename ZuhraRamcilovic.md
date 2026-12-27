@@ -28,7 +28,7 @@ Proširenje kompleksnosti nije bilo potrebno, jer je $V(G)$ veći od 7. Metoda n
 ### 1.2. Kontrolni graf i IDE Code Metrics
 * **Rukom nacrtan kontrolni graf (CFG):**
 
-  ![CFG](dodatak_izvjestaju/ZuhraRamcilovic/cfg.jpg)
+![CFG](dodatak_izvjestaju/ZuhraRamcilovic/graf-prije-promjene.jpg)
 
 * **Screenshot IDE Code Metrics alata** (red `SacuvajAktivnosti` je početno stanje):
 
