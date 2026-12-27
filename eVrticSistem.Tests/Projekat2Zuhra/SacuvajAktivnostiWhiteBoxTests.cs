@@ -295,3 +295,15 @@ public class SacuvajAktivnosti3Tests : SacuvajAktivnostiWhiteBoxTests
         _kontroler.SacuvajAktivnosti3(101, datum, dorucak, statusDorucka,
             rucak, statusRucka, ps, pm, ks, km, napomena);
 }
+
+// Isti white-box scenariji za refaktorisanu verziju.
+[TestClass]
+public class SacuvajAktivnostiRefaktorisanaTests : SacuvajAktivnostiWhiteBoxTests
+{
+    protected override Task<IActionResult> Sacuvaj(
+        string? ps = null, string? pm = null, string? ks = null, string? km = null,
+        string datum = "2026-11-18", string? dorucak = "Kasa", string? statusDorucka = "0",
+        string? rucak = "Supa", string? statusRucka = "0", string? napomena = "Napomena") =>
+        _kontroler.SacuvajAktivnostiRefaktorisana(101, datum, dorucak, statusDorucka,
+            rucak, statusRucka, ps, pm, ks, km, napomena);
+}
