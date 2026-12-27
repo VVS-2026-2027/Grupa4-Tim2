@@ -31,7 +31,7 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 * **Rukom nacrtan kontrolni graf (CFG):** 
   *(slika)*
 * **Screenshot IDE Code Metrics alata:**
-  ![Metrike originalne metode](dodatak_izvjestaju/MerisaOgric/01_metrike_original.jpeg)
+  ![Metrike originalne metode](dodatak_izvjestaju/MerisaOgric/01_metrike_original.jpg)
 * **Raspisane putanje u kontrolom grafu:** Zbog petlji (čvorovi 37 i 41) broj svih putanja je neograničen, pa je izdvojen skup nezavisnih izvodljivih putanja koji pokriva sve grane grafa. V(G) = E − N + 2 = 64 − 46 + 2 = 20, ali je izvodljivo 18 nezavisnih putanja jer su neki uslovi međusobno zavisni (20 i 36, 24 i 40, 31 i 33).
 
 | Putanja | Scenarij | Čvorovi |
@@ -65,45 +65,50 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
  **Git commit hash sa implementiranim testovima:** `[5155159]`
 
 ### 2.1. Primijenjene tehnike i pokrivenost (Code Coverage)
-
-| **Statement coverage** | Da | Pokriveni su svi ostvarivi skupovi iskaza za autentifikaciju, vlasništvo nad djetetom, validaciju, uspješan upis i nevalidan povratak na View. | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke`, `UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
-| **Branch (Decision) coverage** | Da | Testirani su True i False ishodi odluka za korisnika, dijete, ime, datum, dužinu, duplikate i null/prazne liste. | `UnosPodataka_NijePrijavljen_VracaChallenge`, `UnosPodataka_TudjeDijete_VracaForbid`, `UnosPodataka_NeispravnoIme_VracaViewSaGreskom` |
-| **Condition coverage** | Da | Pojedinačni uslovi granica datuma, broja riječi, dužine stavki i duplikata provjeravaju se True/False slučajevima. | `UnosPodataka_ImeOdJedneRijeci_VracaViewSaGreskom`, `UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom`, `UnosPodataka_PredugackaAlergija_VracaViewSaGreskom` |
-| **MCDC coverage** | Da | Nezavisni uslovi granice datuma i sastava imena/poređenja provjerani su zajedno s baznim validnim slučajevima. | `UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom`, `UnosPodataka_DatumStarijiOdSedamGodina_VracaViewSaGreskom`, `UnosPodataka_NeispravnoIme_VracaViewSaGreskom` |
-| **Loop coverage** | Da | Petlje za alergije i bolesti pokrivene su 0, 1 i više iteracija. | `UnosPodataka_PraznaListaAlergija_UklanjaPostojecuAlergiju`, `UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise` |
-| **Data flow coverage** | Da | Pratimo definicije i upotrebu `ImePrezime`, `DatumRodjenja`, `Alergije`, `Bolesti` i `DodatnaNapomena`. | `UnosPodataka_RazmaciUImenuINapomeni_SpremaNormalizovaneVrijednosti`, `UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
-| **Path coverage** | Ograničeno primjenjiva | Kombinacija svih validacija i petlji ima praktično velik broj kombinovanih putanja, pa su pokrivene reprezentativne ostvarive putanje. | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke`, `UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise`, `UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
+ 
+| Tehnika testiranja | Primjenjiva? (Da/Ne) | Obrazloženje | Naziv unit test metoda u kodu |
+| :--- | :---: | :--- | :--- |
+| **Statement coverage** | Da | Pokriveni su svi ostvarivi skupovi iskaza za autentifikaciju, vlasništvo nad djetetom, validaciju, uspješan upis i nevalidan povratak na View. | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke`<br>`UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
+| **Branch (Decision) coverage** | Da | Testirani su True i False ishodi odluka za korisnika, dijete, ime, datum, dužinu, duplikate i null/prazne liste. | `UnosPodataka_NijePrijavljen_VracaChallenge`<br>`UnosPodataka_TudjeDijete_VracaForbid`<br>`UnosPodataka_NeispravnoIme_VracaViewSaGreskom` |
+| **Condition coverage** | Da | Pojedinačni uslovi granica datuma, broja riječi, dužine stavki i duplikata provjeravaju se True/False slučajevima. | `UnosPodataka_ImeOdJedneRijeci_VracaViewSaGreskom`<br>`UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom`<br>`UnosPodataka_PredugackaAlergija_VracaViewSaGreskom` |
+| **MCDC coverage** | Da | Nezavisni uslovi granice datuma i sastava imena/poređenja provjerani su zajedno s baznim validnim slučajevima. | `UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom`<br>`UnosPodataka_DatumStarijiOdSedamGodina_VracaViewSaGreskom`<br>`UnosPodataka_NeispravnoIme_VracaViewSaGreskom` |
+| **Loop coverage** | Da | Petlje za alergije i bolesti pokrivene su 0, 1 i više iteracija. | `UnosPodataka_PraznaListaAlergija_UklanjaPostojecuAlergiju`<br>`UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise` |
+| **Data flow coverage** | Da | Pratimo definicije i upotrebu `ImePrezime`, `DatumRodjenja`, `Alergije`, `Bolesti` i `DodatnaNapomena`. | `UnosPodataka_RazmaciUImenuINapomeni_SpremaNormalizovaneVrijednosti`<br>`UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
+| **Path coverage** | Ograničeno primjenjiva | Kombinacija svih validacija i petlji ima praktično velik broj kombinovanih putanja, pa su pokrivene reprezentativne ostvarive putanje. | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke`<br>`UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise`<br>`UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` |
+ 
 
 ### 2.2. Dizajnirani testni slučajevi (Pregled)
-
-| **TC-01** | `UnosPodataka_NijePrijavljen_VracaChallenge` | Neprijavljen korisnik; model djeteta ID 1 | `ChallengeResult`; baza se ne mijenja | N1 -> N2 -> N11 |
-| **TC-02** | `UnosPodataka_TudjeDijete_VracaForbid` | Prijavljen roditelj 1; dijete pripada roditelju 2 | `ForbidResult`; baza se ne mijenja | N1 -> N3 -> N4 -> N11 |
-| **TC-03** | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke` | Vrijedeće ime i datum; alergija; bolest | `RedirectToActionResult` i ispravni podaci u bazi | N1 -> N3 -> N5 -> N6 -> N7 -> N8 -> N9 |
-| **TC-04** | `UnosPodataka_NeispravnoIme_VracaViewSaGreskom` | Ime: `amar Hadžić` | `ViewResult`; ModelState greška za ime | N1 -> N3 -> N5 -> N7 -> N10 |
-| **TC-05** | `UnosPodataka_ImeOdJedneRijeci_VracaViewSaGreskom` | Ime: `Amar` | `ViewResult`; greška za nevalidan broj riječi | N1 -> N3 -> N5 -> N7 -> N10 |
-| **TC-06** | `UnosPodataka_PraznoIme_VracaViewSaGreskom` | Ime sastavljeno od razmaka | `ViewResult`; greška za obavezno ime | N1 -> N3 -> N5 -> N7 -> N10 |
-| **TC-07** | `UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom` | Datum rođenja starosti 2 mjeseca | `ViewResult`; greška za datum | N1 -> N3 -> N5 -> N7 -> N10 |
-| **TC-08** | `UnosPodataka_DatumStarijiOdSedamGodina_VracaViewSaGreskom` | Datum stariji od 7 godina za jedan dan | `ViewResult`; greška za datum | N1 -> N3 -> N5 -> N7 -> N10 |
-| **TC-09** | `UnosPodataka_DatumTacnoTriMjeseca_SpremaPodatke` | Datum tačno 3 mjeseca starosti | `RedirectToActionResult`; datum se upisuje | N1 -> N3 -> N5 -> N6 -> N7 -> N8 -> N9 |
-| **TC-10** | `UnosPodataka_DatumTacnoSedamGodina_SpremaPodatke` | Datum tačno 7 godina starosti | `RedirectToActionResult`; datum se upisuje | N1 -> N3 -> N5 -> N6 -> N7 -> N8 -> N9 |
-| **TC-11** | `UnosPodataka_PredugackaAlergija_VracaViewSaGreskom` | Jedna alergija dužine 101 znak | `ViewResult`; greška za dužinu alergije | N1 -> N3 -> N6 -> N7 -> N10 |
-| **TC-12** | `UnosPodataka_PredugackaBolest_VracaViewSaGreskom` | Jedna bolest dužine 101 znak | `ViewResult`; greška za dužinu bolesti | N1 -> N3 -> N6 -> N7 -> N10 |
-| **TC-13** | `UnosPodataka_AlergijaTacnoStoZnakova_SpremaPodatke` | Alergija dužine tačno 100 znakova | `RedirectToActionResult`; alergija se upisuje | N1 -> N3 -> N6 -> N7 -> N8 -> N9 |
-| **TC-14** | `UnosPodataka_DuplikatAlergije_VracaViewSaGreskom` | `Mlijeko` i ` mlijeko ` | `ViewResult`; greška za duplikat alergije | N1 -> N3 -> N6 -> N7 -> N10 |
-| **TC-15** | `UnosPodataka_DuplikatBolesti_VracaViewSaGreskom` | `Astma` i `ASTMA` | `ViewResult`; greška za duplikat bolesti | N1 -> N3 -> N6 -> N7 -> N10 |
-| **TC-16** | `UnosPodataka_PraznaListaAlergija_UklanjaPostojecuAlergiju` | Prazne liste alergija i bolesti | `RedirectToActionResult`; postojeće stavke se uklanjaju | N1 -> N3 -> N5 -> N6 -> N7 -> N8 -> N9 |
-| **TC-17** | `UnosPodataka_NullListeAlergijaIBolesti_UklanjaPostojeceZapise` | `Alergije = null`, `Bolesti = null` | `RedirectToActionResult`; postojeće stavke se uklanjaju | N1 -> N3 -> N6 -> N7 -> N8 -> N9 |
-| **TC-18** | `UnosPodataka_NullNapomenaIListe_SpremaPrazneVrijednosti` | Null alergije, bolesti i napomena | `RedirectToActionResult`; prazna napomena i bez zdravstvenih stavki | N1 -> N3 -> N6 -> N7 -> N8 -> N9 |
-| **TC-19** | `UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise` | Tri alergije sa praznom stavkom i dvije bolesti | `RedirectToActionResult`; stare stavke se zamjenjuju novim | N1 -> N3 -> N6 -> N7 -> N8 -> N9 |
-| **TC-20** | `UnosPodataka_RazmaciUImenuINapomeni_SpremaNormalizovaneVrijednosti` | Višestruki razmaci u imenu i napomeni | Ime i napomena se normalizuju i upisuju | N1 -> N3 -> N5 -> N6 -> N7 -> N8 -> N9 |
-| **TC-21** | `UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` | Nevalidno ime, datum i alergija dužine 101 znak | `ViewResult`; postojeći podaci ostaju neizmijenjeni | N1 -> N3 -> N5 -> N6 -> N7 -> N10 |
+ 
+| ID testa | Naziv unit test metode u kodu | Ulazni parametri | Očekivani izlaz / ponašanje | Koju granu / putanju pokriva (čvorovi sa CFG-a) |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-01** | `UnosPodataka_NijePrijavljen_VracaChallenge` | Neprijavljen korisnik; model djeteta ID 1 | `ChallengeResult`; baza se ne mijenja | 1 → 2 → 3 |
+| **TC-02** | `UnosPodataka_TudjeDijete_VracaForbid` | Prijavljen roditelj 1; dijete pripada roditelju 2 | `ForbidResult`; baza se ne mijenja | 1 → 2 → 4 → 6 → 7 → 8 |
+| **TC-03** | `UnosPodataka_ValidnoImeISviPodaci_SpremaPodatke` | Vrijedeće ime i datum; alergija; bolest | `RedirectToActionResult` i ispravni podaci u bazi | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 21 → 22 → 24 → 25 → 26 → 28 → 30 → 31 → 32 → 33 → 35 → 36 → 37 → 38 → 37 → 39 → 40 → 41 → 42 → 41 → 43 → 44 |
+| **TC-04** | `UnosPodataka_NeispravnoIme_VracaViewSaGreskom` | Ime: `amar Hadžić` | `ViewResult`; ModelState greška za ime | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 13 → 14 → 16 → 18 → 20 → 24 → 28 → 29 → 29a |
+| **TC-05** | `UnosPodataka_ImeOdJedneRijeci_VracaViewSaGreskom` | Ime: `Amar` | `ViewResult`; greška za nevalidan broj riječi | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 13 → 14 → 16 → 18 → 20 → 24 → 28 → 29 → 29a |
+| **TC-06** | `UnosPodataka_PraznoIme_VracaViewSaGreskom` | Ime sastavljeno od razmaka | `ViewResult`; greška za obavezno ime | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 13 → 14 → 16 → 18 → 20 → 24 → 28 → 29 → 29a |
+| **TC-07** | `UnosPodataka_DatumMladjiOdTriMjeseca_VracaViewSaGreskom` | Datum rođenja starosti 2 mjeseca | `ViewResult`; greška za datum | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 15 → 16 → 18 → 20 → 24 → 28 → 29 → 29a |
+| **TC-08** | `UnosPodataka_DatumStarijiOdSedamGodina_VracaViewSaGreskom` | Datum stariji od 7 godina za jedan dan | `ViewResult`; greška za datum | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 15 → 16 → 18 → 20 → 24 → 28 → 29 → 29a |
+| **TC-09** | `UnosPodataka_DatumTacnoTriMjeseca_SpremaPodatke` | Datum tačno 3 mjeseca starosti | `RedirectToActionResult`; datum se upisuje | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 39 → 40 → 43 → 44 |
+| **TC-10** | `UnosPodataka_DatumTacnoSedamGodina_SpremaPodatke` | Datum tačno 7 godina starosti | `RedirectToActionResult`; datum se upisuje | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 39 → 40 → 43 → 44 |
+| **TC-11** | `UnosPodataka_PredugackaAlergija_VracaViewSaGreskom` | Jedna alergija dužine 101 znak | `ViewResult`; greška za dužinu alergije | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 17 → 18 → 20 → 21 → 22 → 24 → 28 → 29 → 29a |
+| **TC-12** | `UnosPodataka_PredugackaBolest_VracaViewSaGreskom` | Jedna bolest dužine 101 znak | `ViewResult`; greška za dužinu bolesti | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 19 → 20 → 24 → 25 → 26 → 28 → 29 → 29a |
+| **TC-13** | `UnosPodataka_AlergijaTacnoStoZnakova_SpremaPodatke` | Alergija dužine tačno 100 znakova | `RedirectToActionResult`; alergija se upisuje | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 21 → 22 → 24 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 37 → 38 → 37 → 39 → 40 → 43 → 44 |
+| **TC-14** | `UnosPodataka_DuplikatAlergije_VracaViewSaGreskom` | `Mlijeko` i ` mlijeko ` | `ViewResult`; greška za duplikat alergije | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 21 → 22 → 23 → 24 → 28 → 29 → 29a |
+| **TC-15** | `UnosPodataka_DuplikatBolesti_VracaViewSaGreskom` | `Astma` i `ASTMA` | `ViewResult`; greška za duplikat bolesti | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 25 → 26 → 27 → 28 → 29 → 29a |
+| **TC-16** | `UnosPodataka_PraznaListaAlergija_UklanjaPostojecuAlergiju` | Prazne liste alergija i bolesti | `RedirectToActionResult`; postojeće stavke se uklanjaju | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 21 → 22 → 24 → 25 → 26 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 37 → 39 → 40 → 41 → 43 → 44 |
+| **TC-17** | `UnosPodataka_NullListeAlergijaIBolesti_UklanjaPostojeceZapise` | `Alergije = null`, `Bolesti = null` | `RedirectToActionResult`; postojeće stavke se uklanjaju | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 39 → 40 → 43 → 44 |
+| **TC-18** | `UnosPodataka_NullNapomenaIListe_SpremaPrazneVrijednosti` | Null alergije, bolesti i napomena | `RedirectToActionResult`; prazna napomena i bez zdravstvenih stavki | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 39 → 40 → 43 → 44 |
+| **TC-19** | `UnosPodataka_ViseAlergijaIBolesti_ZamjenjujeStareZapise` | Tri alergije sa praznom stavkom i dvije bolesti | `RedirectToActionResult`; stare stavke se zamjenjuju novim | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 21 → 22 → 24 → 25 → 26 → 28 → 30 → 31 → 33 → 34 → 35 → 36 → 37 → 38 → 37 → 38 → 37 → 39 → 40 → 41 → 42 → 41 → 42 → 41 → 43 → 44 |
+| **TC-20** | `UnosPodataka_RazmaciUImenuINapomeni_SpremaNormalizovaneVrijednosti` | Višestruki razmaci u imenu i napomeni | Ime i napomena se normalizuju i upisuju | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 14 → 16 → 18 → 20 → 24 → 28 → 30 → 31 → 32 → 33 → 35 → 36 → 39 → 40 → 43 → 44 |
+| **TC-21** | `UnosPodataka_NevalidniPodaci_NeMijenjajuPostojeceZapise` | Nevalidno ime, datum i alergija dužine 101 znak | `ViewResult`; postojeći podaci ostaju neizmijenjeni | 1 → 2 → 4 → 5 → 7 → 9 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 20 → 21 → 22 → 24 → 28 → 29 → 29a 
 
 ### 2.3. Dokaz izvršavanja i pokrivenosti
  **Screenshot Test Runner-a i Code Coverage alata:**
 
-![Test Explorer](dodatak_izvjestaju/Merisa_Ogric/02_testovi_whitebox.png)
+![Test Explorer](dodatak_izvjestaju/MerisaOgric/02_testovi_whitebox.png)
 
-![Code Coverage](dodatak_izvjestaju/Merisa_Ogric/03_code_coverage.png)
+![Code Coverage](dodatak_izvjestaju/MerisaOgric/03_code_coverage.png)
 
 ---
 
