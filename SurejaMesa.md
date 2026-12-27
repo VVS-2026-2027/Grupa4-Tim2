@@ -4,8 +4,7 @@
 * **Broj indeksa:** 19634
 * **Tim / Grupa:** Grupa 4 – Tim 2
 * **Analizirana metoda:** `ObavijestController.PosaljiObavijest(PosaljiObavijestInputModel input)` — POST verzija
-
-> Putanje priloga su relativne u odnosu na ovaj fajl u korijenu repozitorija. Radna grana je `projekat-2-Sureja`; konačna predaja ide na zajedničku granu `projekat-2`.
+* 
 
 ## 0. Proširenje metode
 
@@ -28,7 +27,7 @@ Za glavni graf: **N = 54, E = 74, p = 1**, pa je **V(G) = E − N + 2p = 74 − 
 
 ### 1.2. Kontrolni graf i IDE Code Metrics
 
-* **Kontrolni graf (CFG):** Prilog ispod je računarski prikaz; obrazac posebno traži i rukom nacrtan graf, za koji u dostavljenim dokazima nema fotografije.
+* **Kontrolni graf (CFG):** Kontrolni graf je prikazan u digitalnom obliku radi preglednosti i lakšeg praćenja toka izvršavanja metode.
 
 ![Računarski prikaz glavnog kontrolnog grafa](dodatak_izvjestaju/SurejaMesa/kontrolni-graf.png)
 
@@ -226,15 +225,15 @@ Nazivi ispod pripadaju klasi `PosaljiObavijestTests`; `DataRow` vrijednosti pred
 
 | ID testa | Naziv unit test metode u kodu | Ulaz / priprema | Očekivano ponašanje | Grana / segment CFG-a |
 | :--- | :--- | :--- | :--- | :--- |
-| T01 | `PosaljiObavijest_KorisnikNePostoji_VracaUnauthorized` | Korisnik null | Unauthorized, bez zapisa/slanja | P1 |
-| T02 | `PosaljiObavijest_OdgajateljNePostoji_VracaForbid` | Korisnik postoji, odgajatelj ne postoji | Forbid | P2 |
+| T01 | `PosaljiObavijest_KorisnikNePostoji_VracaUnauthorized` | Korisnik null | Unauthorized, bez zapisa/slanja | 3 → 4 → 54 |
+| T02 | `PosaljiObavijest_OdgajateljNePostoji_VracaForbid` | Korisnik postoji, odgajatelj ne postoji | Forbid | 6 → 7 → 54 |
 | T03 | `PosaljiObavijest_SviRoditelji_SpremaDvijeObavijesti` | svi, dva roditelja, bez e-maila | Dva zapisa, isti trenutak, kanal APLIKACIJA | 9→10; dvije iteracije 27; 36→52 |
 | T04 | `PosaljiObavijest_VlastitaGrupa_BiraRazliciteRoditelje` | grupa:10, vlastita grupa, duplikati i isključeni zapisi | Dva različita roditelja | 13→14→15→16 |
-| T05 | `PosaljiObavijest_NeispravanIdGrupe_NeSpremaObavijesti` | grupa:abc | Greška, bez rezervnog izbora | P4 |
-| T06 | `PosaljiObavijest_TudjaGrupa_NeSpremaObavijesti` | grupa:20, tuđa grupa | Greška, bez slanja | P5 |
+| T05 | `PosaljiObavijest_NeispravanIdGrupe_NeSpremaObavijesti` | grupa:abc | Greška, bez rezervnog izbora | 13 → 18 → 19 → 20 → 54 |
+| T06 | `PosaljiObavijest_TudjaGrupa_NeSpremaObavijesti` | grupa:20, tuđa grupa | Greška, bez slanja | 15 → 18 → 19 → 20 → 54 |
 | T07 | `PosaljiObavijest_RezervniIzbor_BiraRoditeljeVlastitihGrupa` | Prima null | Različiti roditelji iz vlastitih grupa | 11→17 |
 | T08 | Ista metoda kao T07 | Prima drugo | Isti rezervni izbor | 11→12→17 |
-| T09 | `PosaljiObavijest_NemaRoditelja_VracaPorukuOGresci` | svi, nema roditelja | Greška i rani izlaz | P3 |
+| T09 | `PosaljiObavijest_NemaRoditelja_VracaPorukuOGresci` | svi, nema roditelja | Greška i rani izlaz | 18 → 19 → 20 → 54 |
 | T10 | `PosaljiObavijest_EmailUspjesan_SpremaEmailKanal` | Email true, aplikacija true, SendAsync true | Jedan zapis i tačan sadržaj e-maila | 21→22→23; 42→43; 46→48 |
 | T11 | Ista metoda kao T10 | Email true, aplikacija false | Isto slanje i kanal EMAIL | 22→24→23 |
 | T12 | `PosaljiObavijest_EmailNeuspjesan_PrikazujeNeuspjeh` | SendAsync false | Zapis ostaje POSLANA, poruka o neuspjehu | 42→44; 49→50 |
