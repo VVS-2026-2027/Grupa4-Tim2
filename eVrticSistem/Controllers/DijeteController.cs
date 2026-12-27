@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace EVrtic.Controllers
 {
-    public class DijeteController : Controller
+    public partial class DijeteController : Controller
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<Korisnik> _userManager;
@@ -247,6 +247,7 @@ namespace EVrtic.Controllers
             return View(vm);
         }
 
+        //metoda clan3
         [HttpPost, ValidateAntiForgeryToken]
         [Authorize(Roles = "RODITELJ")]
         public async Task<IActionResult> UnosPodataka(UnosPodatakaViewModel vm, bool novaRegistracija = false)
