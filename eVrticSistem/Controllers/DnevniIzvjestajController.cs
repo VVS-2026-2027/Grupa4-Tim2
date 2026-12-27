@@ -314,7 +314,12 @@ namespace EVrtic.Controllers
 
             static bool ImaUnosVremena(params string?[] dijeloviVremena)
             {
-                return dijeloviVremena.Any(v => !string.IsNullOrWhiteSpace(v));
+                foreach (var dio in dijeloviVremena)
+                {
+                    if (!string.IsNullOrWhiteSpace(dio))
+                        return true;
+                }
+                return false;
             }
 
             static bool TryParseVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
@@ -424,6 +429,662 @@ namespace EVrtic.Controllers
                 datum = odabraniDatum.ToString("yyyy-MM-dd")
             });
         }
+
+        // Code tuning 1: uklonjena alokacija params niza
+        [NonAction]
+        public async Task<IActionResult> SacuvajAktivnosti1(
+            int DijeteId,
+            string Datum,
+            string? DorucakTekst,
+            string? StatusDorucka,
+            string? RucakTekst,
+            string? StatusRucka,
+            string? SpavanjePocetakSati,
+            string? SpavanjePocetakMinuta,
+            string? SpavanjeKrajSati,
+            string? SpavanjeKrajMinuta,
+            string? Napomena)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Unauthorized();
+
+            var odgajatelj = await _context.Odgajatelji
+                .FirstOrDefaultAsync(o => o.Id == korisnik.Id);
+
+            if (odgajatelj == null) return Forbid();
+
+            if (!DateTime.TryParse(Datum, out var odabraniDatum))
+                odabraniDatum = DateTime.Today;
+
+            odabraniDatum = odabraniDatum.Date;
+
+            // Provjeri da li dijete pripada grupi ovog odgajatelja
+            var dijete = await _context.Djeca
+                .Include(dj => dj.Grupa)
+                .FirstOrDefaultAsync(dj => dj.Id == DijeteId
+                    && dj.Grupa != null
+                    && dj.Grupa.OdgajateljId == odgajatelj.Id);
+
+            if (dijete == null) return NotFound();
+
+            var provjera = await ProvjeriDozvoluUnosaAktivnosti(DijeteId, odabraniDatum);
+
+            if (!provjera.Dozvoljeno)
+            {
+                TempData["Greska"] = provjera.Poruka;
+
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            static bool ImaUnosVremena(string? sati, string? minute) =>
+                !string.IsNullOrWhiteSpace(sati) || !string.IsNullOrWhiteSpace(minute);
+
+            static bool TryParseVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
+            {
+                vrijeme = TimeSpan.Zero;
+
+                if (!int.TryParse(satiText, out var sati) || !int.TryParse(minuteText, out var minute))
+                    return false;
+
+                if (sati < 0 || sati > 23 || minute < 0 || minute > 59)
+                    return false;
+
+                vrijeme = new TimeSpan(sati, minute, 0);
+                return true;
+            }
+
+            IActionResult VratiNaEvidencijuSaGreskom(string poruka)
+            {
+                TempData["Greska"] = poruka;
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            var imaPocetakSpavanja = ImaUnosVremena(SpavanjePocetakSati, SpavanjePocetakMinuta);
+            var imaKrajSpavanja = ImaUnosVremena(SpavanjeKrajSati, SpavanjeKrajMinuta);
+            TimeSpan? pocetakSpavanja = null;
+            TimeSpan? krajSpavanja = null;
+
+            if (imaPocetakSpavanja || imaKrajSpavanja)
+            {
+                if (!imaPocetakSpavanja || !imaKrajSpavanja)
+                {
+                    return VratiNaEvidencijuSaGreskom("Unesite i početak i kraj spavanja.");
+                }
+
+                if (!TryParseVrijeme(SpavanjePocetakSati, SpavanjePocetakMinuta, out var pocetak)
+                    || !TryParseVrijeme(SpavanjeKrajSati, SpavanjeKrajMinuta, out var kraj))
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja nije ispravno uneseno.");
+                }
+
+                var najranijeSpavanje = new TimeSpan(8, 0, 0);
+                var najkasnijeSpavanje = new TimeSpan(16, 0, 0);
+
+                if (pocetak < najranijeSpavanje || pocetak > najkasnijeSpavanje
+                    || kraj < najranijeSpavanje || kraj > najkasnijeSpavanje)
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja mora biti između 08:00 i 16:00.");
+                }
+
+                if (kraj <= pocetak)
+                {
+                    return VratiNaEvidencijuSaGreskom("Kraj spavanja mora biti poslije početka spavanja.");
+                }
+
+                pocetakSpavanja = pocetak;
+                krajSpavanja = kraj;
+            }
+
+            // Pronađi ili kreiraj izvještaj za taj dan (upsert)
+            var izvjestaj = await _context.DnevniIzvjestaji
+                .FirstOrDefaultAsync(i => i.DijeteId == DijeteId
+                    && i.Datum.Date == odabraniDatum);
+
+            if (izvjestaj == null)
+            {
+                izvjestaj = new DnevniIzvjestaj
+                {
+                    DijeteId = DijeteId,
+                    Datum = odabraniDatum,
+                    DatumKreiranja = DateTime.Now
+                };
+                _context.DnevniIzvjestaji.Add(izvjestaj);
+            }
+
+            // Parsiraj status obroka (vrijednost iz radio dugmadi je int)
+            StatusObroka ParseStatus(string? val) =>
+                int.TryParse(val, out int i) && Enum.IsDefined(typeof(StatusObroka), i)
+                    ? (StatusObroka)i
+                    : StatusObroka.NIJE_POJEDENO;
+
+            // Obroci: tekst (šta se jelo) + status (koliko je dijete pojelo)
+            izvjestaj.Dorucak = (DorucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusDorucka = ParseStatus(StatusDorucka);
+            izvjestaj.Rucak = (RucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusRucka = ParseStatus(StatusRucka);
+
+            // Vrijeme spavanja je već validirano iznad.
+            // Ako se ne unese ništa, spavanje ostaje prazno i minute se postavljaju na 0.
+            izvjestaj.VrijemeDolaska = pocetakSpavanja;
+            izvjestaj.VrijemeOdlaska = krajSpavanja;
+            izvjestaj.SpavanjeMinuta = pocetakSpavanja.HasValue && krajSpavanja.HasValue
+                ? (int)(krajSpavanja.Value - pocetakSpavanja.Value).TotalMinutes
+                : 0;
+
+            izvjestaj.NapomenaAktivnosti = Napomena ?? string.Empty;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Uspjeh"] = "Aktivnosti su uspješno sačuvane.";
+            return RedirectToAction(nameof(EvidencijaAktivnosti), new
+            {
+                dijeteId = DijeteId,
+                datum = odabraniDatum.ToString("yyyy-MM-dd")
+            });
+        }
+
+        private static readonly TimeSpan NajranijeSpavanje = new(8, 0, 0);
+        private static readonly TimeSpan NajkasnijeSpavanje = new(16, 0, 0);
+
+        // Code tuning 2: granice spavanja izracunate samo jednom
+        [NonAction]
+        public async Task<IActionResult> SacuvajAktivnosti2(
+            int DijeteId,
+            string Datum,
+            string? DorucakTekst,
+            string? StatusDorucka,
+            string? RucakTekst,
+            string? StatusRucka,
+            string? SpavanjePocetakSati,
+            string? SpavanjePocetakMinuta,
+            string? SpavanjeKrajSati,
+            string? SpavanjeKrajMinuta,
+            string? Napomena)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Unauthorized();
+
+            var odgajatelj = await _context.Odgajatelji
+                .FirstOrDefaultAsync(o => o.Id == korisnik.Id);
+
+            if (odgajatelj == null) return Forbid();
+
+            if (!DateTime.TryParse(Datum, out var odabraniDatum))
+                odabraniDatum = DateTime.Today;
+
+            odabraniDatum = odabraniDatum.Date;
+
+            // Provjeri da li dijete pripada grupi ovog odgajatelja
+            var dijete = await _context.Djeca
+                .Include(dj => dj.Grupa)
+                .FirstOrDefaultAsync(dj => dj.Id == DijeteId
+                    && dj.Grupa != null
+                    && dj.Grupa.OdgajateljId == odgajatelj.Id);
+
+            if (dijete == null) return NotFound();
+
+            var provjera = await ProvjeriDozvoluUnosaAktivnosti(DijeteId, odabraniDatum);
+
+            if (!provjera.Dozvoljeno)
+            {
+                TempData["Greska"] = provjera.Poruka;
+
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            static bool ImaUnosVremena(string? sati, string? minute) =>
+                !string.IsNullOrWhiteSpace(sati) || !string.IsNullOrWhiteSpace(minute);
+
+            static bool TryParseVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
+            {
+                vrijeme = TimeSpan.Zero;
+
+                if (!int.TryParse(satiText, out var sati) || !int.TryParse(minuteText, out var minute))
+                    return false;
+
+                if (sati < 0 || sati > 23 || minute < 0 || minute > 59)
+                    return false;
+
+                vrijeme = new TimeSpan(sati, minute, 0);
+                return true;
+            }
+
+            IActionResult VratiNaEvidencijuSaGreskom(string poruka)
+            {
+                TempData["Greska"] = poruka;
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            var imaPocetakSpavanja = ImaUnosVremena(SpavanjePocetakSati, SpavanjePocetakMinuta);
+            var imaKrajSpavanja = ImaUnosVremena(SpavanjeKrajSati, SpavanjeKrajMinuta);
+            TimeSpan? pocetakSpavanja = null;
+            TimeSpan? krajSpavanja = null;
+
+            if (imaPocetakSpavanja || imaKrajSpavanja)
+            {
+                if (!imaPocetakSpavanja || !imaKrajSpavanja)
+                {
+                    return VratiNaEvidencijuSaGreskom("Unesite i početak i kraj spavanja.");
+                }
+
+                if (!TryParseVrijeme(SpavanjePocetakSati, SpavanjePocetakMinuta, out var pocetak)
+                    || !TryParseVrijeme(SpavanjeKrajSati, SpavanjeKrajMinuta, out var kraj))
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja nije ispravno uneseno.");
+                }
+
+                if (pocetak < NajranijeSpavanje || pocetak > NajkasnijeSpavanje
+                    || kraj < NajranijeSpavanje || kraj > NajkasnijeSpavanje)
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja mora biti između 08:00 i 16:00.");
+                }
+
+                if (kraj <= pocetak)
+                {
+                    return VratiNaEvidencijuSaGreskom("Kraj spavanja mora biti poslije početka spavanja.");
+                }
+
+                pocetakSpavanja = pocetak;
+                krajSpavanja = kraj;
+            }
+
+            // Pronađi ili kreiraj izvještaj za taj dan (upsert)
+            var izvjestaj = await _context.DnevniIzvjestaji
+                .FirstOrDefaultAsync(i => i.DijeteId == DijeteId
+                    && i.Datum.Date == odabraniDatum);
+
+            if (izvjestaj == null)
+            {
+                izvjestaj = new DnevniIzvjestaj
+                {
+                    DijeteId = DijeteId,
+                    Datum = odabraniDatum,
+                    DatumKreiranja = DateTime.Now
+                };
+                _context.DnevniIzvjestaji.Add(izvjestaj);
+            }
+
+            // Parsiraj status obroka (vrijednost iz radio dugmadi je int)
+            StatusObroka ParseStatus(string? val) =>
+                int.TryParse(val, out int i) && Enum.IsDefined(typeof(StatusObroka), i)
+                    ? (StatusObroka)i
+                    : StatusObroka.NIJE_POJEDENO;
+
+            // Obroci: tekst (šta se jelo) + status (koliko je dijete pojelo)
+            izvjestaj.Dorucak = (DorucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusDorucka = ParseStatus(StatusDorucka);
+            izvjestaj.Rucak = (RucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusRucka = ParseStatus(StatusRucka);
+
+            // Vrijeme spavanja je već validirano iznad.
+            // Ako se ne unese ništa, spavanje ostaje prazno i minute se postavljaju na 0.
+            izvjestaj.VrijemeDolaska = pocetakSpavanja;
+            izvjestaj.VrijemeOdlaska = krajSpavanja;
+            izvjestaj.SpavanjeMinuta = pocetakSpavanja.HasValue && krajSpavanja.HasValue
+                ? (int)(krajSpavanja.Value - pocetakSpavanja.Value).TotalMinutes
+                : 0;
+
+            izvjestaj.NapomenaAktivnosti = Napomena ?? string.Empty;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Uspjeh"] = "Aktivnosti su uspješno sačuvane.";
+            return RedirectToAction(nameof(EvidencijaAktivnosti), new
+            {
+                dijeteId = DijeteId,
+                datum = odabraniDatum.ToString("yyyy-MM-dd")
+            });
+        }
+
+        // Code tuning 3: upit dohvata samo tipove dogadjaja, bez entiteta i sortiranja
+        [NonAction]
+        public async Task<IActionResult> SacuvajAktivnosti3(
+            int DijeteId,
+            string Datum,
+            string? DorucakTekst,
+            string? StatusDorucka,
+            string? RucakTekst,
+            string? StatusRucka,
+            string? SpavanjePocetakSati,
+            string? SpavanjePocetakMinuta,
+            string? SpavanjeKrajSati,
+            string? SpavanjeKrajMinuta,
+            string? Napomena)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Unauthorized();
+
+            var odgajatelj = await _context.Odgajatelji
+                .FirstOrDefaultAsync(o => o.Id == korisnik.Id);
+
+            if (odgajatelj == null) return Forbid();
+
+            if (!DateTime.TryParse(Datum, out var odabraniDatum))
+                odabraniDatum = DateTime.Today;
+
+            odabraniDatum = odabraniDatum.Date;
+
+            // Provjeri da li dijete pripada grupi ovog odgajatelja
+            var dijete = await _context.Djeca
+                .Include(dj => dj.Grupa)
+                .FirstOrDefaultAsync(dj => dj.Id == DijeteId
+                    && dj.Grupa != null
+                    && dj.Grupa.OdgajateljId == odgajatelj.Id);
+
+            if (dijete == null) return NotFound();
+
+            var provjera = await ProvjeriDozvoluUnosaAktivnosti3(DijeteId, odabraniDatum);
+
+            if (!provjera.Dozvoljeno)
+            {
+                TempData["Greska"] = provjera.Poruka;
+
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            static bool ImaUnosVremena(string? sati, string? minute) =>
+                !string.IsNullOrWhiteSpace(sati) || !string.IsNullOrWhiteSpace(minute);
+
+            static bool TryParseVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
+            {
+                vrijeme = TimeSpan.Zero;
+
+                if (!int.TryParse(satiText, out var sati) || !int.TryParse(minuteText, out var minute))
+                    return false;
+
+                if (sati < 0 || sati > 23 || minute < 0 || minute > 59)
+                    return false;
+
+                vrijeme = new TimeSpan(sati, minute, 0);
+                return true;
+            }
+
+            IActionResult VratiNaEvidencijuSaGreskom(string poruka)
+            {
+                TempData["Greska"] = poruka;
+                return RedirectToAction(nameof(EvidencijaAktivnosti), new
+                {
+                    dijeteId = DijeteId,
+                    datum = odabraniDatum.ToString("yyyy-MM-dd")
+                });
+            }
+
+            var imaPocetakSpavanja = ImaUnosVremena(SpavanjePocetakSati, SpavanjePocetakMinuta);
+            var imaKrajSpavanja = ImaUnosVremena(SpavanjeKrajSati, SpavanjeKrajMinuta);
+            TimeSpan? pocetakSpavanja = null;
+            TimeSpan? krajSpavanja = null;
+
+            if (imaPocetakSpavanja || imaKrajSpavanja)
+            {
+                if (!imaPocetakSpavanja || !imaKrajSpavanja)
+                {
+                    return VratiNaEvidencijuSaGreskom("Unesite i početak i kraj spavanja.");
+                }
+
+                if (!TryParseVrijeme(SpavanjePocetakSati, SpavanjePocetakMinuta, out var pocetak)
+                    || !TryParseVrijeme(SpavanjeKrajSati, SpavanjeKrajMinuta, out var kraj))
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja nije ispravno uneseno.");
+                }
+
+                if (pocetak < NajranijeSpavanje || pocetak > NajkasnijeSpavanje
+                    || kraj < NajranijeSpavanje || kraj > NajkasnijeSpavanje)
+                {
+                    return VratiNaEvidencijuSaGreskom("Vrijeme spavanja mora biti između 08:00 i 16:00.");
+                }
+
+                if (kraj <= pocetak)
+                {
+                    return VratiNaEvidencijuSaGreskom("Kraj spavanja mora biti poslije početka spavanja.");
+                }
+
+                pocetakSpavanja = pocetak;
+                krajSpavanja = kraj;
+            }
+
+            // Pronađi ili kreiraj izvještaj za taj dan (upsert)
+            var izvjestaj = await _context.DnevniIzvjestaji
+                .FirstOrDefaultAsync(i => i.DijeteId == DijeteId
+                    && i.Datum.Date == odabraniDatum);
+
+            if (izvjestaj == null)
+            {
+                izvjestaj = new DnevniIzvjestaj
+                {
+                    DijeteId = DijeteId,
+                    Datum = odabraniDatum,
+                    DatumKreiranja = DateTime.Now
+                };
+                _context.DnevniIzvjestaji.Add(izvjestaj);
+            }
+
+            // Parsiraj status obroka (vrijednost iz radio dugmadi je int)
+            StatusObroka ParseStatus(string? val) =>
+                int.TryParse(val, out int i) && Enum.IsDefined(typeof(StatusObroka), i)
+                    ? (StatusObroka)i
+                    : StatusObroka.NIJE_POJEDENO;
+
+            // Obroci: tekst (šta se jelo) + status (koliko je dijete pojelo)
+            izvjestaj.Dorucak = (DorucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusDorucka = ParseStatus(StatusDorucka);
+            izvjestaj.Rucak = (RucakTekst ?? string.Empty).Trim();
+            izvjestaj.StatusRucka = ParseStatus(StatusRucka);
+
+            // Vrijeme spavanja je već validirano iznad.
+            // Ako se ne unese ništa, spavanje ostaje prazno i minute se postavljaju na 0.
+            izvjestaj.VrijemeDolaska = pocetakSpavanja;
+            izvjestaj.VrijemeOdlaska = krajSpavanja;
+            izvjestaj.SpavanjeMinuta = pocetakSpavanja.HasValue && krajSpavanja.HasValue
+                ? (int)(krajSpavanja.Value - pocetakSpavanja.Value).TotalMinutes
+                : 0;
+
+            izvjestaj.NapomenaAktivnosti = Napomena ?? string.Empty;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Uspjeh"] = "Aktivnosti su uspješno sačuvane.";
+            return RedirectToAction(nameof(EvidencijaAktivnosti), new
+            {
+                dijeteId = DijeteId,
+                datum = odabraniDatum.ToString("yyyy-MM-dd")
+            });
+        }
+
+        private async Task<(bool Dozvoljeno, string Poruka)> ProvjeriDozvoluUnosaAktivnosti3(int dijeteId, DateTime datum)
+        {
+            var tipovi = await _context.EvidencijeDolaskaOdlaska
+                .Where(e => e.DijeteId == dijeteId
+                    && e.StatusEvidencije == StatusEvidencije.EVIDENTIRANO
+                    && e.VrijemeDogadjaja.Date == datum.Date)
+                .Select(e => e.TipDogadjaja)
+                .Distinct()
+                .ToListAsync();
+
+            if (!tipovi.Contains(TipDogadjaja.DOLAZAK))
+            {
+                return (false, "Nije moguće unositi aktivnosti jer dolazak djeteta nije evidentiran za odabrani dan.");
+            }
+
+            if (tipovi.Contains(TipDogadjaja.ODLAZAK))
+            {
+                return (false, "Aktivnosti za ovaj dan su zaključane jer je odlazak djeteta već evidentiran.");
+            }
+
+            return (true, string.Empty);
+        }
+
+        // Refaktoring (poslije code tuninga): Extract Method, Introduce Guard Clause,
+        // Remove Duplicate Code. Polazna verzija je SacuvajAktivnosti3.
+        [NonAction]
+        public async Task<IActionResult> SacuvajAktivnostiRefaktorisana(
+            int DijeteId,
+            string Datum,
+            string? DorucakTekst,
+            string? StatusDorucka,
+            string? RucakTekst,
+            string? StatusRucka,
+            string? SpavanjePocetakSati,
+            string? SpavanjePocetakMinuta,
+            string? SpavanjeKrajSati,
+            string? SpavanjeKrajMinuta,
+            string? Napomena)
+        {
+            var korisnik = await _userManager.GetUserAsync(User);
+            if (korisnik == null) return Unauthorized();
+
+            var odgajatelj = await _context.Odgajatelji
+                .FirstOrDefaultAsync(o => o.Id == korisnik.Id);
+            if (odgajatelj == null) return Forbid();
+
+            var odabraniDatum = OdrediDatum(Datum);
+
+            var dijete = await DohvatiDijeteOdgajatelja(DijeteId, odgajatelj.Id);
+            if (dijete == null) return NotFound();
+
+            var provjera = await ProvjeriDozvoluUnosaAktivnosti3(DijeteId, odabraniDatum);
+            if (!provjera.Dozvoljeno)
+                return VratiNaEvidenciju(DijeteId, odabraniDatum, "Greska", provjera.Poruka);
+
+            var spavanje = ObradiSpavanje(
+                SpavanjePocetakSati, SpavanjePocetakMinuta, SpavanjeKrajSati, SpavanjeKrajMinuta);
+            if (spavanje.Greska != null)
+                return VratiNaEvidenciju(DijeteId, odabraniDatum, "Greska", spavanje.Greska);
+
+            var izvjestaj = await PronadjiIliKreirajIzvjestaj(DijeteId, odabraniDatum);
+            PopuniObroke(izvjestaj, DorucakTekst, StatusDorucka, RucakTekst, StatusRucka);
+            PopuniSpavanje(izvjestaj, spavanje.Pocetak, spavanje.Kraj);
+            izvjestaj.NapomenaAktivnosti = Napomena ?? string.Empty;
+
+            await _context.SaveChangesAsync();
+
+            return VratiNaEvidenciju(DijeteId, odabraniDatum, "Uspjeh", "Aktivnosti su uspješno sačuvane.");
+        }
+
+        private static DateTime OdrediDatum(string datum) =>
+            DateTime.TryParse(datum, out var odabrani) ? odabrani.Date : DateTime.Today;
+
+        private Task<Dijete?> DohvatiDijeteOdgajatelja(int dijeteId, int odgajateljId) =>
+            _context.Djeca
+                .Include(dj => dj.Grupa)
+                .FirstOrDefaultAsync(dj => dj.Id == dijeteId
+                    && dj.Grupa != null
+                    && dj.Grupa.OdgajateljId == odgajateljId);
+
+        private IActionResult VratiNaEvidenciju(int dijeteId, DateTime datum, string kljuc, string poruka)
+        {
+            TempData[kljuc] = poruka;
+            return RedirectToAction(nameof(EvidencijaAktivnosti), new
+            {
+                dijeteId,
+                datum = datum.ToString("yyyy-MM-dd")
+            });
+        }
+
+        private static (string? Greska, TimeSpan? Pocetak, TimeSpan? Kraj) ObradiSpavanje(
+            string? pocetakSati, string? pocetakMinute, string? krajSati, string? krajMinute)
+        {
+            var imaPocetak = ImaUnos(pocetakSati, pocetakMinute);
+            var imaKraj = ImaUnos(krajSati, krajMinute);
+
+            if (!imaPocetak && !imaKraj)
+                return (null, null, null);
+
+            if (!imaPocetak || !imaKraj)
+                return ("Unesite i početak i kraj spavanja.", null, null);
+
+            if (!PokusajParsiratiVrijeme(pocetakSati, pocetakMinute, out var pocetak)
+                || !PokusajParsiratiVrijeme(krajSati, krajMinute, out var kraj))
+                return ("Vrijeme spavanja nije ispravno uneseno.", null, null);
+
+            if (!JeURasponuSpavanja(pocetak) || !JeURasponuSpavanja(kraj))
+                return ("Vrijeme spavanja mora biti između 08:00 i 16:00.", null, null);
+
+            if (kraj <= pocetak)
+                return ("Kraj spavanja mora biti poslije početka spavanja.", null, null);
+
+            return (null, pocetak, kraj);
+        }
+
+        private static bool ImaUnos(string? sati, string? minute) =>
+            !string.IsNullOrWhiteSpace(sati) || !string.IsNullOrWhiteSpace(minute);
+
+        private static bool PokusajParsiratiVrijeme(string? satiText, string? minuteText, out TimeSpan vrijeme)
+        {
+            vrijeme = TimeSpan.Zero;
+
+            if (!int.TryParse(satiText, out var sati) || !int.TryParse(minuteText, out var minute))
+                return false;
+
+            if (sati < 0 || sati > 23 || minute < 0 || minute > 59)
+                return false;
+
+            vrijeme = new TimeSpan(sati, minute, 0);
+            return true;
+        }
+
+        private static bool JeURasponuSpavanja(TimeSpan vrijeme) =>
+            vrijeme >= NajranijeSpavanje && vrijeme <= NajkasnijeSpavanje;
+
+        private async Task<DnevniIzvjestaj> PronadjiIliKreirajIzvjestaj(int dijeteId, DateTime datum)
+        {
+            var izvjestaj = await _context.DnevniIzvjestaji
+                .FirstOrDefaultAsync(i => i.DijeteId == dijeteId && i.Datum.Date == datum);
+
+            if (izvjestaj != null) return izvjestaj;
+
+            izvjestaj = new DnevniIzvjestaj
+            {
+                DijeteId = dijeteId,
+                Datum = datum,
+                DatumKreiranja = DateTime.Now
+            };
+            _context.DnevniIzvjestaji.Add(izvjestaj);
+            return izvjestaj;
+        }
+
+        private static void PopuniObroke(DnevniIzvjestaj izvjestaj,
+            string? dorucak, string? statusDorucka, string? rucak, string? statusRucka)
+        {
+            izvjestaj.Dorucak = (dorucak ?? string.Empty).Trim();
+            izvjestaj.StatusDorucka = ParsirajStatus(statusDorucka);
+            izvjestaj.Rucak = (rucak ?? string.Empty).Trim();
+            izvjestaj.StatusRucka = ParsirajStatus(statusRucka);
+        }
+
+        private static StatusObroka ParsirajStatus(string? vrijednost) =>
+            int.TryParse(vrijednost, out var broj) && Enum.IsDefined(typeof(StatusObroka), broj)
+                ? (StatusObroka)broj
+                : StatusObroka.NIJE_POJEDENO;
+
+        private static void PopuniSpavanje(DnevniIzvjestaj izvjestaj, TimeSpan? pocetak, TimeSpan? kraj)
+        {
+            izvjestaj.VrijemeDolaska = pocetak;
+            izvjestaj.VrijemeOdlaska = kraj;
+            izvjestaj.SpavanjeMinuta = pocetak.HasValue && kraj.HasValue
+                ? (int)(kraj.Value - pocetak.Value).TotalMinutes
+                : 0;
+        }
+
         [Authorize(Roles = "RODITELJ")]
         public async Task<IActionResult> RoditeljPregled(DateTime? datum, int? dijeteId)
         {
