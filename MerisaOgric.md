@@ -31,8 +31,29 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 * **Rukom nacrtan kontrolni graf (CFG):** 
   *(slika)*
 * **Screenshot IDE Code Metrics alata:**
-  *(slika)*
-* **Raspisane putanje u kontrolom grafu:** *(Iz nacrtanog kontrolnog grafa raspisati sve moguće putanje izvršenja koda na osnovu kojih će u nastavku biti kreirani testni slučajevi)*
+  ![Metrike originalne metode](dodatak_izvjestaju/MerisaOgric/01_metrike_original.jpeg)
+* **Raspisane putanje u kontrolom grafu:** Zbog petlji (čvorovi 37 i 41) broj svih putanja je neograničen, pa je izdvojen skup nezavisnih izvodljivih putanja koji pokriva sve grane grafa. V(G) = E − N + 2 = 64 − 46 + 2 = 20, ali je izvodljivo 18 nezavisnih putanja jer su neki uslovi međusobno zavisni (20 i 36, 24 i 40, 31 i 33).
+
+| Putanja | Scenarij | Čvorovi |
+|---|---|---|
+| P1 | Korisnik nije prijavljen | 1-2-3 |
+| P2 | Dijete nije pronađeno | 1-2-4-6-7-8 |
+| P3 | Neispravan datum | 1-2-4-5-7-9-11-12-14-15-16-18-20-24-28-29-29a |
+| P4 | Neispravno ime | 1-2-4-5-7-9-11-12-13-14-16-18-20-24-28-29-29a |
+| P5 | Neispravni ime i datum | 1-2-4-5-7-9-11-12-13-14-15-16-18-20-24-28-29-29a |
+| P6 | Ime je null | 1-2-4-5-7-9-10-11-12-13-14-16-18-20-24-28-29-29a |
+| P7 | Duple bolesti | 1-2-4-5-7-9-11-12-14-16-18-20-24-25-26-27-28-29-29a |
+| P8 | Preduga bolest | 1-2-4-5-7-9-11-12-14-16-18-19-20-24-25-26-28-29-29a |
+| P9 | Duple alergije | 1-2-4-5-7-9-11-12-14-16-18-20-21-22-23-24-28-29-29a |
+| P10 | Preduga alergija | 1-2-4-5-7-9-11-12-14-16-17-18-20-21-22-24-28-29-29a |
+| P11 | Neispravan datum uz listu bolesti | 1-2-4-5-7-9-11-12-14-15-16-18-20-24-25-26-28-29-29a |
+| P12 | Neispravan datum uz listu alergija | 1-2-4-5-7-9-11-12-14-15-16-18-20-21-22-24-28-29-29a |
+| P13 | Ispravan unos bez lista i napomene | 1-2-4-5-7-9-11-12-14-16-18-20-24-28-30-31-33-34-35-36-39-40-43-44 |
+| P14 | Ispravan unos s napomenom | 1-2-4-5-7-9-11-12-14-16-18-20-24-28-30-31-32-33-35-36-39-40-43-44 |
+| P15 | Prazna lista bolesti | 1-2-4-5-7-9-11-12-14-16-18-20-24-25-26-28-30-31-33-34-35-36-39-40-41-43-44 |
+| P16 | Prazna lista alergija | 1-2-4-5-7-9-11-12-14-16-18-20-21-22-24-28-30-31-33-34-35-36-37-39-40-43-44 |
+| P17 | Jedna bolest | 1-2-4-5-7-9-11-12-14-16-18-20-24-25-26-28-30-31-33-34-35-36-39-40-41-42-41-43-44 |
+| P18 | Jedna alergija | 1-2-4-5-7-9-11-12-14-16-18-20-21-22-24-28-30-31-33-34-35-36-37-38-37-39-40-43-44 |
 
 ### 1.3. Diskusija kvaliteta koda
  **Kratka analiza (maksimalno 3 rečenice):** `[Ciklomatska kompleksnost 20 pokazuje da metoda ima mnogo grananja, pa je za njeno temeljito testiranje potreban veći broj testnih slučajeva. Indeks održavanja 38 i Class Coupling 34 ukazuju na to da metoda obavlja više odgovornosti i da je povezana s mnogo tipova. Zbog toga je dobar kandidat za refaktoring izdvajanjem manjih metoda.]`
@@ -79,7 +100,10 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 
 ### 2.3. Dokaz izvršavanja i pokrivenosti
  **Screenshot Test Runner-a i Code Coverage alata:**
-  `(slika)`
+
+![Test Explorer](dodatak_izvjestaju/Merisa_Ogric/02_testovi_whitebox.png)
+
+![Code Coverage](dodatak_izvjestaju/Merisa_Ogric/03_code_coverage.png)
 
 ---
 
