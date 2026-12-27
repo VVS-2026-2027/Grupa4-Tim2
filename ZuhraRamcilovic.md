@@ -99,11 +99,21 @@ Nazivi metoda za oznake TC nalaze se u tabeli 2.2.
 | **TC-15** | `NullTekstovi_SpremajuPrazanString` | null tekstovi | prazan string | `??` grane |
 
 ### 2.3. Dokaz izvršavanja i pokrivenosti
- **Screenshot Test Runner-a i Code Coverage alata** (15 metoda daje 33 slučaja po verziji; 165 za sve verzije):
+ **Screenshot Test Runner-a i rezultat Code Coverage alata** (15 metoda daje 33 slučaja po verziji; 165 za sve verzije):
 
 ![Testovi](dodatak_izvjestaju/ZuhraRamcilovic/testovi-165.png)
 
-![Code Coverage](dodatak_izvjestaju/ZuhraRamcilovic/code-coverage.png)
+**Code Coverage** (coverlet, [coverage.cobertura.xml](dodatak_izvjestaju/ZuhraRamcilovic/coverage.cobertura.xml)):
+
+| Dio koda (`SacuvajAktivnosti`, verzija 0) | Pokrivene linije | Line coverage | Branch coverage |
+| :--- | :---: | :---: | :---: |
+| Glavna metoda | 80 / 80 | 100% | 100% |
+| `ImaUnosVremena` | 8 / 8 | 100% | 100% |
+| `TryParseVrijeme` | 9 / 9 | 100% | 100% |
+| `ParseStatus` | 3 / 3 | 100% | 100% |
+| `VratiNaEvidencijuSaGreskom` | 8 / 8 | 100% | 100% |
+
+Verzije 1–3 i refaktorisana glavna metoda također imaju 100% line i branch coverage.
 
 ---
 
