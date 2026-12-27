@@ -1,7 +1,7 @@
 # Izvještaj – Projektni zadatak II (Verifikacija i validacija softvera)
 
 * **Ime i prezime studenta:** Sureja Meša
-* **Broj indeksa:** [DOPUNITI BROJ INDEKSA]
+* **Broj indeksa:** 19634
 * **Tim / Grupa:** Grupa 4 – Tim 2
 * **Analizirana metoda:** `ObavijestController.PosaljiObavijest(PosaljiObavijestInputModel input)` — POST verzija
 
