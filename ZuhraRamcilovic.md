@@ -1,7 +1,7 @@
 # Izvještaj – Projektni zadatak II (Verifikacija i validacija softvera)
 
 * **Ime i prezime studenta:** Zuhra Ramčilović
-* **Broj indeksa:** [Unijeti broj indeksa]
+* **Broj indeksa:** 19613
 * **Tim / Grupa:** Grupa4-Tim2
 * **Analizirana metoda:** `DnevniIzvjestajController.SacuvajAktivnosti()`
 
