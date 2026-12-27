@@ -29,7 +29,7 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 
 ### 1.2. Kontrolni graf i IDE Code Metrics
 * **Rukom nacrtan kontrolni graf (CFG):** 
-  *(slika)*
+  ![Kontrolni graf](dodatak_izvjestaju/MerisaOgric/01_kontrolnigraf.jpg)
 * **Screenshot IDE Code Metrics alata:**
   ![Metrike originalne metode](dodatak_izvjestaju/MerisaOgric/01_metrike_original.jpg)
 * **Raspisane putanje u kontrolom grafu:** Zbog petlji (čvorovi 37 i 41) broj svih putanja je neograničen, pa je izdvojen skup nezavisnih izvodljivih putanja koji pokriva sve grane grafa. V(G) = E − N + 2 = 64 − 46 + 2 = 20, ali je izvodljivo 18 nezavisnih putanja jer su neki uslovi međusobno zavisni (20 i 36, 24 i 40, 31 i 33).
@@ -128,7 +128,7 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 
 ### 3.2. Diskusija (Performanse vs. Kvalitet koda)
  **Git commit hash sa implementiranim promjenama:** `[eebdaa7]`
- **Kratka analiza (maksimalno 4 rečenice):** `[Tuning nije ubrzao metodu: verzije 1, 2 i 3 sporije su od originala za oko 12%, 12% i 6%, dok je alocirana memorija manja za manje od 1%. Vjerovatno obrada kratkih listi čini mali dio ukupnog posla u odnosu na rad s bazom, pa dodatne kolekcije i provjere nisu donijele dobitak. McCabe je porastao s 20 na 33 (najviše 34) zbog dodatnih uslova.  Indeks održavanja pao je s 38 na 34 jer je glavna metoda postala duža i složenija]`
+ **Kratka analiza (maksimalno 4 rečenice):** `[Tuning nije ubrzao metodu: verzije 1, 2 i 3 sporije su od originala, dok je alocirana memorija manja, ali ne znatno. Vjerovatno obrada kratkih listi čini mali dio ukupnog posla u odnosu na rad s bazom, pa dodatne kolekcije i provjere nisu donijele dobitak. McCabe je porastao s 20 na 33 zbog dodatnih uslova.  Indeks održavanja pao je s 38 na 34 jer je glavna metoda postala duža i složenija]`
 
 ---
 
@@ -155,7 +155,7 @@ U slučaju da je kompleksnost odabrane metode manja od 7, potrebno je proširiti
 | **Indeks održavanja (MI)** | 34 | 51 | +17 |
 
  **Screenshot finalnog stanja Code Metrics alata:**
-  `(slika)`
+  ![CodeMetrica konacno](dodatak_izvjestaju/MerisaOgric/12_metrics_final.png)
 
 ### 4.3. Zaključak o refaktoringu
- **Kratka analiza (maksimalno 3 rečenice):** `[Refaktoringom je McCabe glavne metode smanjen s 33 na 5, broj linija s 96 na 34, a indeks održavanja povećan s 34 na 51. Najveći pomak donijelo je uklanjanje dupliranog koda za alergije i bolesti, a daljim izdvajanjem metoda glavna metoda postala je preglednija. Dio složenosti premješten je u manje pomoćne metode, dok je Class Coupling smanjen s 31 na 29.]`
+ **Kratka analiza (maksimalno 3 rečenice):** `[Refaktoringom je McCabe glavne metode smanjen s 33 na 5, što je pozitivan efekat, broj linija s 96 na 34, a indeks održavanja povećan s 34 na 51. Najveći pomak donijelo je uklanjanje dupliranog koda za alergije i bolesti, a daljim izdvajanjem metoda glavna metoda postala je preglednija. Dio složenosti premješten je u manje pomoćne metode, dok je Class Coupling smanjen s 31 na 29.]`
